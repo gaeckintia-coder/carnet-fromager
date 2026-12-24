@@ -463,6 +463,8 @@
     padding-top:18px;
   }
 </style>
+<!-- Jack 24/12/2026 : données en ligne (Firebase), éteint par défaut ; à garder -->
+<script src="sync-fromagerie.js" charset="utf-8"></script>
 </head>
 <body>
 <div class="wrap">
@@ -6636,6 +6638,7 @@ function setReglagesLocked(locked){
   page.querySelectorAll('input, select, textarea, button').forEach(el => {
     // Le déverrouillage et le simple affichage (voir les inactifs) restent toujours disponibles.
     if(el.id === 'reglagesUnlockBtn' || el.id === 'clientsShowInactifs') return;
+    if(el.closest && el.closest('#sy-pan')) return;   // Jack 24/12 : « Données en ligne » n'est pas un réglage à verrouiller
     el.disabled = locked;
   });
   document.getElementById('reglagesLockStatus').textContent = locked
