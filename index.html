@@ -1376,15 +1376,10 @@ const MILK_OPTIONS = ['Brebis', 'Vache', 'Chèvre'];
 // Une "catégorie" remplace l'ancien système CHEESE_TYPES + MIXTE_CHEESE_TYPES.
 // Elle regroupe : les laits qui la composent, les ingrédients utilisés (pour les
 // préconisations de dose), la liste des moules (poids), et la lettre pour le lot.
-let CATEGORIES = [
-  { key: 'brebis', label: 'Brebis', milks: ['Brebis'], ingredients: [], moules: [4.8, 0.8], lettre: 'N' },
-  { key: 'brebis_piment', label: 'Brebis au Piment', milks: ['Brebis'], ingredients: [{key:'piment', dose:0}], moules: [4.8], lettre: 'P' }
-];
+// Jack 25/12/2026 : carnet vierge, comme pour un nouvel utilisateur — chaque fromagerie crée ses fromages et ses ingrédients dans les Réglages.
+let CATEGORIES = [];
 
-let INGREDIENTS = [
-  { key: 'presure', name: 'Présure', unite: 'ml' },
-  { key: 'piment', name: "Piment d'Espelette", unite: 'g' }
-];
+let INGREDIENTS = [];
 
 try{
   const rawCategories = localStorage.getItem('brebis:categories');
