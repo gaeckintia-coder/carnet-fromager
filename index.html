@@ -2220,6 +2220,14 @@ function nextLotNumber(catKey, dateStr){
   return { display: `${cat.lettre || '?'}${yy}${mm}${String(next).padStart(2,'0')}`, monthKeyStr, next };
 }
 
+// Jack 25/12/2026 : remise à zéro unique du compteur de décembre 2026 (numéros pris par des essais),
+// seulement s'il n'y a aucune fabrication de décembre 2026 dans le carnet.
+setTimeout(function(){ try{
+  if(localStorage.getItem('cf_lot2612') === '1') return;
+  if((entries || []).some(e => String(e.date || '').slice(0,7) === '2026-12')){ localStorage.setItem('cf_lot2612','1'); return; }
+  const c = loadLotCounters(); if(c['2026-12']){ c['2026-12'] = 0; localStorage.setItem(LOT_COUNTER_KEY, JSON.stringify(c)); }
+  localStorage.setItem('cf_lot2612','1'); try{ previewLotNumber(); }catch(e){}
+}catch(e){} }, 1500);
 function commitLotCounter(monthKeyStr, next){
   const counters = loadLotCounters();
   counters[monthKeyStr] = next;
