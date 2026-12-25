@@ -7941,7 +7941,8 @@ document.addEventListener('click',function(e){ if(!e.target||e.target.id!=='carn
   try{ history.replaceState({cf:0},''); history.pushState({cf:1},'') }catch(e){}
   window.addEventListener('popstate',function(){
     if(retourCarnet()){ QUIT=0; history.pushState({cf:1},''); return }
-    if(QUIT && Date.now()-QUIT<2500){ history.back(); return }
+    // 2e appui : on essaie d'abord de fermer la fenêtre de l'appli (évite de repasser par une page ouverte avant, comme OviLink) ; sinon retour normal
+    if(QUIT && Date.now()-QUIT<2500){ try{ window.close() }catch(e){} setTimeout(function(){ history.back() },150); return }
     QUIT=Date.now(); toastC('Appuyez encore sur Retour pour quitter l’appli'); history.pushState({cf:1},'') });
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
