@@ -475,6 +475,35 @@
 .tj-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .tj-row button{min-width:46px;padding:8px 10px;background:#fff;color:var(--pasture);border:1px solid var(--pasture);border-radius:10px;font-size:1rem}
 .tj-row button.on{background:var(--pasture);color:#fff}
+/* Jack 25/12/2026 : saisie fabrication resserrée */
+#entryForm h2{margin:0 0 12px}
+#entryForm label{margin-bottom:3px}
+.fab-l{margin-bottom:12px}
+.fab-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fab-2 input,.fab-2 select{width:100%}
+.fab-lab{font-weight:700;color:var(--pasture)}
+#fabRespLigne{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fab-tj{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+#entryForm .tj-row{gap:5px;flex-wrap:nowrap}
+#entryForm .tj-row button{min-width:0;flex:0 0 auto;padding:7px 9px;font-size:0.95rem}
+.fab-res{font-size:0.85rem;color:var(--slate);line-height:1.3;padding-bottom:4px}
+.fab-res #prodJourLive{color:var(--pasture);font-size:0.95rem}
+.fab-ing .ing-lot-row{display:grid!important;grid-template-columns:1fr auto;grid-template-areas:"n l" "d d" "p p";align-items:center;gap:0 8px!important;padding:6px 10px!important;margin-bottom:6px!important;border-width:1px!important;border-radius:10px!important}
+.fab-ing .ing-lot-row > label{grid-area:n;min-width:0!important;font-size:0.95rem;margin:0}
+.fab-ing .ing-lot-row > .ing-dose{grid-area:d;font-size:0.8rem!important;color:var(--slate);text-align:left!important;padding-left:22px!important}
+.fab-ing .ing-lot-row > div:not(.ing-lot-declare-panel){grid-area:l;gap:5px!important;justify-content:flex-end;flex-wrap:nowrap!important}
+.fab-ing .ing-lot-row > div:not(.ing-lot-declare-panel) > span{padding:3px 9px!important;font-size:0.8rem!important}
+.fab-ing .ing-lot-row .ing-lot-declare-toggle{padding:3px 8px!important;font-size:0.75rem!important}
+.fab-ing .ing-lot-declare-panel{grid-area:p}
+.fab-ing > label{font-size:0.95rem!important;margin-bottom:6px!important}
+.fab-preco-nb{border:none!important;background:transparent!important;padding:0!important;font-size:0.8rem!important;color:var(--slate)!important;font-style:italic;width:100%;font-weight:400}
+#fromageBlockPur .fromage-line{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;padding:6px 0}
+#fromageBlockPur .fromage-line label{display:none}
+#fromageBlockPur .fromage-line .poids{display:block;font-size:0.78rem}
+#fromageBlockPur .fromage-line select{grid-column:1 / -1}
+.fab-btns{display:flex;gap:10px;margin-top:6px}
+.fab-btns button{flex:1}
+.fab-btns .ghost{border:1px solid var(--line)}
 </style>
 <!-- Jack 24/12/2026 : données en ligne (Firebase), éteint par défaut ; à garder -->
 <script src="sync-fromagerie.js" charset="utf-8"></script>
@@ -562,63 +591,71 @@
   <form id="entryForm" style="display:none;">
     <button type="button" id="prodRetourBtn" class="retour-btn" style="background:var(--rust); margin-bottom:14px;">← Retour</button>
     <h2>Saisie nouvelle fabrication</h2>
+    <!-- Jack 25/12/2026 : saisie resserrée, une ligne par sujet (mêmes champs, mêmes id) -->
 
-    <div style="margin-bottom:16px;">
-      <div id="prodResponsableToggle" style="display:flex; align-items:center; justify-content:space-between; cursor:pointer;">
-        <span id="prodResponsableLabel" style="font-weight:600; color:var(--pasture);">Réalisé par</span>
-        <span class="hint" id="prodResponsableArrow" style="font-size:1.1rem;">▾</span>
+    <div class="fab-l" id="fabRespLigne">
+      <div id="prodResponsableToggle" class="fab-lab">
+        <span id="prodResponsableLabel">Réalisé par</span>
+        <span class="hint" id="prodResponsableArrow" style="display:none;">▾</span>
       </div>
-      <div id="prodResponsable" style="display:flex; flex-wrap:wrap; gap:16px; margin-top:8px;"></div>
+      <div id="prodResponsable" style="display:flex; flex-wrap:wrap; gap:14px;"></div>
     </div>
 
-    <div style="margin-bottom:16px;">
-      <label for="typeProductionSelect">Type de production du jour</label>
-      <select id="typeProductionSelect" style="max-width:320px;"></select>
+    <div class="fab-l fab-2" style="grid-template-columns:1fr auto;">
+      <div>
+        <label for="typeProductionSelect">Fromage du jour</label>
+        <select id="typeProductionSelect"></select>
+      </div>
+      <div style="width:118px;">
+        <label for="lot">N° de lot</label>
+        <input type="text" id="lot" readonly class="champ-auto-lecture">
+      </div>
     </div>
 
-    <div class="grid">
+    <div class="fab-l fab-2">
       <div>
         <label for="date">Date</label>
         <input type="date" id="date" required>
       </div>
-      <div>
-        <label for="lot">Numéro de lot</label>
-        <input type="text" id="lot" readonly class="champ-auto-lecture">
-      </div>
-      <div id="pureFieldsBrebisTraites" style="grid-column: span 2; display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+      <div id="pureFieldsBrebisTraites" style="display:grid;">
         <div>
           <label for="brebis">Brebis à la traite</label>
-          <input type="number" id="brebis" min="0" step="1" placeholder="ex. 120" required>
-          <div class="hint" id="brebisOvi" style="display:none; margin-top:4px;"></div>
-        </div>
-        <div>
-          <!-- Jack 25/12/2026 : traites par jour (1 ou 2) et jours de lait (1, 1,5, 2, 3, 4), gardés pour les fabrications suivantes ; nbTraites = traites/jour × jours -->
-          <label>Traites par jour</label>
-          <div class="tj-row" id="tjTpj"><button type="button" data-tpj="1">1</button><button type="button" data-tpj="2">2</button></div>
-          <label style="margin-top:8px;">Jours de lait dans la fabrication</label>
-          <div class="tj-row" id="tjJours"><button type="button" data-jours="1">1</button><button type="button" data-jours="1.5">1,5</button><button type="button" data-jours="2">2</button><button type="button" data-jours="3">3</button><button type="button" data-jours="4">4</button></div>
-          <div class="hint" id="tjTxt" style="margin-top:4px;"></div>
-          <input type="hidden" id="nbTraites">
+          <input type="number" id="brebis" min="0" step="1" placeholder="ex. 120" required inputmode="numeric">
         </div>
       </div>
-      <div id="mixteMilkFields" style="grid-column: span 2; display:none; grid-template-columns: 1fr 1fr; gap:12px;"></div>
+    </div>
+    <div class="hint" id="brebisOvi" style="display:none; margin:-4px 0 10px;"></div>
+
+    <div class="fab-l fab-tj" id="tjLigne">
+      <div>
+        <label>Traites / jour</label>
+        <div class="tj-row" id="tjTpj"><button type="button" data-tpj="1">1</button><button type="button" data-tpj="2">2</button></div>
+      </div>
+      <div>
+        <label>Jours de lait</label>
+        <div class="tj-row" id="tjJours"><button type="button" data-jours="1">1</button><button type="button" data-jours="1.5">1,5</button><button type="button" data-jours="2">2</button><button type="button" data-jours="3">3</button><button type="button" data-jours="4">4</button></div>
+      </div>
+      <input type="hidden" id="nbTraites">
+    </div>
+
+    <div id="mixteMilkFields" style="display:none; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;"></div>
+
+    <div class="fab-l fab-2" style="align-items:end;">
       <div>
         <label for="transforme">Lait transformé (L)</label>
-        <input type="number" id="transforme" min="0" step="0.1" placeholder="ex. 180.5" required>
-        <div class="hint" id="prodJourLive" style="display:none; margin-top:4px; font-weight:600;"></div>
+        <input type="number" id="transforme" min="0" step="0.1" placeholder="ex. 180.5" required inputmode="decimal">
       </div>
-      <div id="precoDosesFields" style="grid-column: span 1; display:grid; grid-template-columns: 1fr; gap:12px;"></div>
+      <div class="fab-res">
+        <div id="tjTxt"></div>
+        <div id="prodJourLive" style="display:none; font-weight:700;"></div>
+      </div>
     </div>
 
-    <div id="ingredientLotsFields" style="margin-bottom:14px;"></div>
-
-    <div style="margin-bottom:14px;">
-      <label for="precoNbre">Préco. Nbre (moule principal)</label>
-      <input type="text" id="precoNbre" readonly class="champ-auto-lecture" style="width:260px;">
-    </div>
+    <div id="precoDosesFields" style="display:none;"></div>
+    <div id="ingredientLotsFields" class="fab-ing"></div>
 
     <div class="fromage-block" id="fromageBlockPur">
-      <label>Fromages produits</label>
+      <div class="fab-lab"><div>Fromages produits</div><input type="text" id="precoNbre" readonly class="fab-preco-nb" tabindex="-1"></div>
       <div id="fromageLines"></div>
       <div class="fromage-subtotal" id="fromageSubtotal"></div>
     </div>
@@ -628,8 +665,10 @@
       <textarea id="commentaire" rows="2" placeholder="Remarques, incidents, observations..." style="width:100%; padding:8px 9px; border:1px solid var(--line); background:var(--paper); color:var(--ink); font-size:0.95rem; font-family:inherit; resize:vertical;"></textarea>
     </div>
 
+    <div class="fab-btns">
+    <button type="button" id="cancelEditBtn" class="ghost">Annuler la saisie</button>
     <button type="submit">Enregistrer la transformation</button>
-    <button type="button" id="cancelEditBtn" class="ghost" style="border:1px solid var(--line); margin-left:8px;">Annuler la saisie</button>
+    </div>
     <div id="err"></div>
     <div id="status"></div>
   </form>
@@ -1371,6 +1410,12 @@ const SAISON_KEY = 'brebis:saison';
 const LAST_EXPORT_KEY = 'brebis:lastExport';
 let entries = [];
 let editingId = null;
+setTimeout(function(){
+  const bP = buildPrecoDosesFields, bI = buildIngredientLotsFields;
+  buildPrecoDosesFields = function(){ const r = bP.apply(this, arguments); try{ fabIngFusion(); }catch(e){} return r; };
+  buildIngredientLotsFields = function(){ const r = bI.apply(this, arguments); try{ const k = document.getElementById('typeProductionSelect').value; bP(k); fabIngFusion(); }catch(e){} return r; };
+  try{ fabIngFusion(); }catch(e){}
+}, 0);
 // Jack 25/12/2026 : choix traites/jour et jours de lait, repris d'une fabrication à l'autre (partagés entre téléphones)
 const TJ = { tpj:2, jours:null };
 try{ const o = JSON.parse(localStorage.getItem('brebis:traitesChoix') || 'null'); if(o){ if(o.tpj) TJ.tpj = o.tpj; if(o.jours) TJ.jours = o.jours; } }catch(e){}
@@ -1379,7 +1424,7 @@ function tjAfficher(){
   document.querySelectorAll('#tjJours button').forEach(b => b.classList.toggle('on', +b.dataset.jours === TJ.jours));
   const n = (TJ.tpj && TJ.jours) ? TJ.tpj * TJ.jours : null;
   document.getElementById('nbTraites').value = n === null ? '' : n;
-  document.getElementById('tjTxt').textContent = n === null ? 'Choisis le nombre de jours de lait.' : '= ' + String(n).replace('.', ',') + ' traite' + (n > 1 ? 's' : '') + ' dans la fabrication';
+  document.getElementById('tjTxt').textContent = n === null ? 'Choisis le nombre de jours de lait.' : '= ' + String(n).replace('.', ',') + ' traite' + (n > 1 ? 's' : '');
   try{ prodJourLive(); }catch(e){}
 }
 function tjGarder(){ try{ localStorage.setItem('brebis:traitesChoix', JSON.stringify({ tpj:TJ.tpj, jours:TJ.jours })); }catch(e){} }
@@ -1861,6 +1906,31 @@ function updateTransformeFromMixteMilks(){
   updatePrecoDoses();
 }
 
+// Jack 25/12/2026 : chaque ingrédient sur une seule ligne : nom, dose préconisée, lot en vigueur.
+// Les champs de dose (id preco_ing_…) sont déplacés dans la ligne de l'ingrédient ; le calcul reste le même.
+function fabIngFusion(){
+  const holder = document.getElementById('ingredientLotsFields'), pre = document.getElementById('precoDosesFields');
+  if(!holder || !pre) return;
+  const cat = findCategory(document.getElementById('typeProductionSelect').value);
+  const cis = cat ? categoryIngredients(cat) : [];
+  pre.querySelectorAll('input[id^="preco_ing_"]').forEach(inp => {
+    const key = inp.id.slice('preco_ing_'.length);
+    let row = holder.querySelector('.ing-lot-row[data-ingkey="' + key + '"]');
+    if(!row){
+      const ing = findIngredient(key); if(!ing) return;
+      if(!holder.querySelector(':scope > label')) holder.insertAdjacentHTML('afterbegin', '<label style="font-weight:700; color:var(--pasture);">Ingrédients de cette fabrication :</label>');
+      row = document.createElement('div'); row.className = 'ing-lot-row'; row.dataset.ingkey = key;
+      row.style.cssText = 'background:var(--paper); border:1px solid var(--pasture);';
+      row.innerHTML = '<label style="display:flex; align-items:center; gap:8px; font-weight:700;"><span style="color:var(--pasture);">✓</span>' + String(ing.name).replace(/</g,'&lt;') + '</label>';
+      holder.appendChild(row);
+    }
+    const lab = row.querySelector(':scope > label');
+    inp.classList.add('ing-dose'); inp.classList.remove('champ-auto-lecture'); inp.tabIndex = -1;
+    inp.style.cssText = 'border:none; background:transparent; padding:0; width:100%; min-width:0; font-style:italic;';
+    if(lab && lab.nextSibling !== inp) lab.after(inp);
+  });  holder.querySelectorAll('.ing-lot-row > div > span.hint').forEach(h => { if(/Aucun lot/.test(h.textContent)) h.textContent = 'Aucun lot'; });
+  holder.querySelectorAll('.ing-lot-declare-toggle').forEach(b => { if(/Nouveau lot/.test(b.textContent)) b.textContent = '＋ Lot'; });
+}
 function buildPrecoDosesFields(catKey){
   const holder = document.getElementById('precoDosesFields');
   const cat = findCategory(catKey);
@@ -1950,6 +2020,7 @@ function toggleProductionFromageSection(prefillAltKeys){
   document.getElementById('mixteMilkFields').style.display = isSingleBrebis ? 'none' : 'grid';
   document.getElementById('brebis').required = !!isSingleBrebis;
   try{ if(typeof brebisDepuisOviLink==='function') brebisDepuisOviLink(!!isSingleBrebis); }catch(e){}
+  document.getElementById('tjLigne').style.display = isSingleBrebis ? '' : 'none';
   document.getElementById('transforme').readOnly = !isSingleBrebis;
   if(!isSingleBrebis && cat){
     buildMixteMilkFields(cat.key);
@@ -6960,7 +7031,7 @@ document.getElementById('transforme').addEventListener('input', updatePrecoNbre)
 function prodJourLive(){ const el=document.getElementById('prodJourLive'); if(!el) return;
   const v=productionJournaliere({ transforme:parseFloat(document.getElementById('transforme').value), jours:TJ.jours, brebis:parseFloat(document.getElementById('brebis').value) });
   if(v===null||!isFinite(v)||!document.getElementById('brebis').required){ el.style.display='none'; return; }
-  el.textContent='≈ '+fmt(v,3)+' L par brebis et par jour'; el.style.display=''; }
+  el.textContent='≈ '+fmt(v,3)+' L / brebis / jour'; el.style.display=''; }
 ['transforme','brebis'].forEach(id=>document.getElementById(id).addEventListener('input', prodJourLive));
 document.getElementById('tjTpj').addEventListener('click', ev => { const b = ev.target.closest('button[data-tpj]'); if(!b) return; TJ.tpj = +b.dataset.tpj; if(!editingId) tjGarder(); tjAfficher(); });
 document.getElementById('tjJours').addEventListener('click', ev => { const b = ev.target.closest('button[data-jours]'); if(!b) return; TJ.jours = +b.dataset.jours; if(!editingId) tjGarder(); tjAfficher(); });
