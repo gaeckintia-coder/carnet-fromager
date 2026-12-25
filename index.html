@@ -2825,6 +2825,8 @@ function brebisDepuisOviLink(pur){
 function openProductionForm(){
   document.getElementById('entryForm').style.display = '';
   try{ brebisDepuisOviLink(); }catch(e){}
+  // Jack 25/12/2026 : nouvelle fabrication = tous les responsables cochés d'office (décocher si besoin)
+  if(!editingId){ try{ const cbs=[...document.querySelectorAll('#prodResponsable .resp-check')]; if(cbs.length && !cbs.some(c=>c.checked)) cbs.forEach(c=>{ c.checked=true; c.dispatchEvent(new Event('change',{bubbles:true})); }); }catch(e){} }
   if(!editingId){ try{ const o = JSON.parse(localStorage.getItem('brebis:traitesChoix') || 'null'); if(o){ TJ.tpj = o.tpj || 2; TJ.jours = o.jours || null; } }catch(e){} try{ tjAfficher(); }catch(e){} } setTimeout(function(){ try{ prodJourLive(); fabLieuxTouches(); fabTypeTouches(); }catch(e){} },0);
   document.getElementById('productionFormArrow').textContent = '▾';
   enterSaisieFullscreen(document.getElementById('entryForm'));
