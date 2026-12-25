@@ -475,6 +475,8 @@
 .tj-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .tj-row button{min-width:46px;padding:8px 10px;background:#fff;color:var(--pasture);border:1px solid var(--pasture);border-radius:10px;font-size:1rem}
 .tj-row button.on{background:var(--pasture);color:#fff}
+#typeTouches{flex-wrap:wrap!important}
+#typeTouches button{padding:8px 12px;font-size:0.92rem}
 .tj-row button:hover{background:#fff;box-shadow:none}
 .tj-row button.on:hover{background:var(--pasture)}
 /* Jack 25/12/2026 : saisie fabrication resserrée */
@@ -607,15 +609,12 @@
       <div id="prodResponsable" style="display:flex; flex-wrap:wrap; gap:14px;"></div>
     </div>
 
-    <div class="fab-l fab-2" style="grid-template-columns:1fr auto;">
-      <div>
-        <label for="typeProductionSelect">Fromage du jour</label>
-        <select id="typeProductionSelect"></select>
+    <div class="fab-l">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <label for="typeProductionSelect" style="margin:0;">Fromage du jour</label>
+        <span class="hint" style="display:flex; align-items:center; gap:4px; white-space:nowrap;">N° de lot <input type="text" id="lot" readonly class="champ-auto-lecture" style="width:96px; padding:4px 8px; font-size:0.9rem;" tabindex="-1"></span>
       </div>
-      <div style="width:118px;">
-        <label for="lot">N° de lot</label>
-        <input type="text" id="lot" readonly class="champ-auto-lecture">
-      </div>
+      <select id="typeProductionSelect"></select>
     </div>
 
     <div class="fab-l fab-2">
@@ -1417,12 +1416,13 @@ const LAST_EXPORT_KEY = 'brebis:lastExport';
 let entries = [];
 let editingId = null;
 setTimeout(function(){
-  const bP = buildPrecoDosesFields, bI = buildIngredientLotsFields, bF = buildCategoryFromageLines;
+  const bP = buildPrecoDosesFields, bI = buildIngredientLotsFields, bF = buildCategoryFromageLines, bT = toggleProductionFromageSection;
+  toggleProductionFromageSection = function(){ const r = bT.apply(this, arguments); try{ fabTypeTouches(); }catch(e){} return r; };
   buildCategoryFromageLines = function(){ const r = bF.apply(this, arguments); try{ fabLieuxTouches(); }catch(e){} return r; };
   document.getElementById('entryForm').addEventListener('reset', () => setTimeout(() => { try{ fabLieuxTouches(); }catch(e){} }, 0));
   buildPrecoDosesFields = function(){ const r = bP.apply(this, arguments); try{ fabIngFusion(); }catch(e){} return r; };
   buildIngredientLotsFields = function(){ const r = bI.apply(this, arguments); try{ const k = document.getElementById('typeProductionSelect').value; bP(k); fabIngFusion(); }catch(e){} return r; };
-  try{ fabIngFusion(); fabLieuxTouches(); }catch(e){}
+  try{ fabIngFusion(); fabLieuxTouches(); fabTypeTouches(); }catch(e){}
 }, 0);
 // Jack 25/12/2026 : choix traites/jour et jours de lait, repris d'une fabrication à l'autre (partagés entre téléphones)
 const TJ = { tpj:2, jours:null };
@@ -1952,6 +1952,19 @@ function fabLieuxTouches(){
     }
     row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lieu === sel.value));
   });
+}
+// Jack 25/12/2026 : choix du fromage en touches (la liste d'origine reste, cachée, et garde son fonctionnement).
+function fabTypeTouches(){
+  const sel = document.getElementById('typeProductionSelect'); if(!sel) return;
+  let row = document.getElementById('typeTouches');
+  const sig = [...sel.options].map(o => o.value + '=' + o.textContent).join('|');
+  if(!row){
+    row = document.createElement('div'); row.id = 'typeTouches'; row.className = 'tj-row';
+    row.addEventListener('click', ev => { const b = ev.target.closest('button[data-cat]'); if(!b) return; if(sel.value !== b.dataset.cat){ sel.value = b.dataset.cat; sel.dispatchEvent(new Event('change', { bubbles:true })); } fabTypeTouches(); });
+    sel.after(row); sel.style.display = 'none';
+  }
+  if(row.dataset.sig !== sig){ row.dataset.sig = sig; row.innerHTML = [...sel.options].map(o => `<button type="button" data-cat="${String(o.value).replace(/"/g,'&quot;')}">${o.textContent.replace(/</g,'&lt;')}</button>`).join('') || '<span class="hint">Aucun fromage réglé (Réglages).</span>'; }
+  row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === sel.value));
 }
 function buildPrecoDosesFields(catKey){
   const holder = document.getElementById('precoDosesFields');
@@ -2812,7 +2825,7 @@ function brebisDepuisOviLink(pur){
 function openProductionForm(){
   document.getElementById('entryForm').style.display = '';
   try{ brebisDepuisOviLink(); }catch(e){}
-  if(!editingId){ try{ const o = JSON.parse(localStorage.getItem('brebis:traitesChoix') || 'null'); if(o){ TJ.tpj = o.tpj || 2; TJ.jours = o.jours || null; } }catch(e){} try{ tjAfficher(); }catch(e){} } setTimeout(function(){ try{ prodJourLive(); fabLieuxTouches(); }catch(e){} },0);
+  if(!editingId){ try{ const o = JSON.parse(localStorage.getItem('brebis:traitesChoix') || 'null'); if(o){ TJ.tpj = o.tpj || 2; TJ.jours = o.jours || null; } }catch(e){} try{ tjAfficher(); }catch(e){} } setTimeout(function(){ try{ prodJourLive(); fabLieuxTouches(); fabTypeTouches(); }catch(e){} },0);
   document.getElementById('productionFormArrow').textContent = '▾';
   enterSaisieFullscreen(document.getElementById('entryForm'));
 }
