@@ -1154,10 +1154,11 @@
 
     <div id="exportReminder" style="margin-bottom:16px; font-size:0.85rem;"></div>
 
-    <div class="section-title">
+    <!-- Jack 25/12/2026 : ancienne synchro Google Sheets remplacée par la synchro Firebase (bandeau ☁️) ; section cachée, code laissé en place -->
+    <div class="section-title" style="display:none;">
       <h2>Synchronisation entre appareils (bêta)</h2>
     </div>
-    <div style="background:var(--white); border:2px solid var(--pasture); border-radius:14px; box-shadow:0 2px 6px rgba(34,38,30,0.07), 0 8px 20px rgba(34,38,30,0.06); padding:20px; margin-bottom:24px;">
+    <div style="display:none;background:var(--white); border:2px solid var(--pasture); border-radius:14px; box-shadow:0 2px 6px rgba(34,38,30,0.07), 0 8px 20px rgba(34,38,30,0.06); padding:20px; margin-bottom:24px;">
       <p style="font-size:0.85rem; color:var(--slate); margin-top:0; margin-bottom:14px;">
         Une fois reliée à un Google Sheets partagé, cette section permet de rassembler les saisies de tous les appareils dans un seul endroit. Les photos/PDF d'analyses restent uniquement sur chaque appareil (elles ne sont pas synchronisées).
       </p>
@@ -1175,12 +1176,13 @@
 
 
     <div class="section-title">
-      <h2>Export / Import</h2>
+      <h2>Sauvegarde sur ce téléphone</h2>
     </div>
+    <p style="font-size:0.85rem;margin:0 0 8px;">En secours, en plus de la synchro ☁️ : un fichier rangé dans le téléphone (Téléchargements), à copier dans Drive. « Recharger » ajoute ce qui manque, sans rien effacer.</p>
     <div style="margin-bottom:24px; display:flex; gap:10px; flex-wrap:wrap;">
-      <button type="button" id="exportBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Exporter les données</button>
-      <button type="button" id="exportExcelBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Exporter en Excel</button>
-      <button type="button" id="importBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Importer des données</button>
+      <button type="button" id="exportBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">💾 Sauvegarder (fichier)</button>
+      <button type="button" id="exportExcelBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Tableau Excel (pour lire)</button>
+      <button type="button" id="importBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Recharger une sauvegarde</button>
       <input type="file" id="importFile" accept="application/json" style="display:none;">
     </div>
     <!-- Jack 25/12/2026 : repartir d'un carnet vierge (comme un nouvel utilisateur), sans toucher à OviLink qui est sur le même site -->
@@ -6449,7 +6451,7 @@ function loadSyncSettings(){
 document.getElementById('syncUrl').addEventListener('input', () => {
   const val = document.getElementById('syncUrl').value.trim();
   try{ localStorage.setItem(SYNC_URL_KEY, val); }catch(e){}
-  document.getElementById('headerSyncBtn').style.display = val ? 'flex' : 'none';
+  document.getElementById('headerSyncBtn').style.display = 'none';
 });
 document.getElementById('syncToken').addEventListener('input', () => {
   try{ localStorage.setItem(SYNC_TOKEN_KEY, document.getElementById('syncToken').value.trim()); }catch(e){}
@@ -6621,7 +6623,7 @@ async function syncNow(){
 document.getElementById('syncNowBtn').addEventListener('click', syncNow);
 document.getElementById('headerSyncBtn').addEventListener('click', syncNow);
 loadSyncSettings();
-document.getElementById('headerSyncBtn').style.display = document.getElementById('syncUrl').value.trim() ? 'flex' : 'none';
+document.getElementById('headerSyncBtn').style.display = 'none';
 
 // Jack 25/12/2026 : plus de bouton « Fermer l'appli » ; on quitte par deux appuis sur la touche Retour du téléphone, comme dans OviLink.
 
