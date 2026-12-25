@@ -613,14 +613,17 @@
     <div id="status"></div>
   </form>
 
-  <div class="section-title">
-    <h2>Historique</h2>
+  <!-- Jack 25/12/2026 : historique fermé par défaut, ouvert par un bouton -->
+  <button type="button" id="histBtn" aria-expanded="false" onclick="var o=document.getElementById('histBox');var f=o.style.display==='none';o.style.display=f?'':'none';this.setAttribute('aria-expanded',f);document.getElementById('histFl').textContent=f?'▾':'▸';" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; background:transparent; color:var(--pasture); border:1px solid var(--pasture); padding:12px 14px; font-size:0.95rem; margin-bottom:14px;">
+    <span><span id="histFl">▸</span> 📋 Historique</span>
     <span class="hint" id="count"></span>
-  </div>
+  </button>
+  <div id="histBox" style="display:none;">
   <div style="margin-bottom:14px;">
     <input type="text" id="searchInput" class="search-input" placeholder="Rechercher par date, lot ou mot-clé dans les commentaires..." style="width:100%;">
   </div>
   <div id="tableHolder"></div>
+  </div>
 
   <!-- Jack 25/12/2026 : sauvegarde en bas de l'écran d'accueil, comme le bandeau d'OviLink -->
   <div id="homeBk" style="margin-top:24px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--white);">
