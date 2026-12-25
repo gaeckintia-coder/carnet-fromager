@@ -195,8 +195,8 @@ function etat0(){ if(!document.body) return; Promise.all([iall('pend'),iall('con
   var np=Object.keys(r[0]).length, nc=Object.keys(r[1]).length, ns=sales().length, last=lget('syf_last');
   var vieux=last&&(Date.now()-new Date(last))>2*86400000;
   var band=document.getElementById('sy-band');
-  if(!band){ band=document.createElement('div'); band.id='sy-band'; var bk=document.querySelector('header');   // sous le titre du carnet
-    if(bk&&bk.parentNode) bk.parentNode.insertBefore(band,bk.nextSibling); else document.body.insertBefore(band,document.body.firstChild) }
+  if(!band){ band=document.createElement('div'); band.id='sy-band'; var bka=document.getElementById('bk-alert'), bk=document.querySelector('header');   // sous le titre du carnet, juste avant le bandeau sauvegarde (Jack 25/12/2026)
+    if(bka&&bka.parentNode){ band.style.marginTop='12px'; bka.parentNode.insertBefore(band,bka) } else if(bk&&bk.parentNode) bk.parentNode.insertBefore(band,bk.nextSibling); else document.body.insertBefore(band,document.body.firstChild) }
   if(!ON){ band.hidden=true } else { band.hidden=false; var cls='ok', t, b='';
     if(!U){ cls='warn'; t='☁️ Données en ligne : '+(MSG||'connexion au compte du GAEC à faire'); b='<button type="button" data-sy="cnx">Se connecter</button>' }
     else if(np){ cls='info'; t='☁️ Nouvelles saisies reçues de l’autre téléphone'; b='<button type="button" data-sy="act">Actualiser</button>' }

@@ -483,7 +483,6 @@
     <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px;">
       <div>
         <h1>Mon Carnet Fromager</h1>
-        <div class="tagline">Traite, transformation et production fromagère</div>
       </div>
       <svg width="38" height="38" viewBox="0 0 42 42" style="flex-shrink:0;">
         <circle cx="21" cy="21" r="19" fill="var(--paper-dark)" stroke="var(--pasture)" stroke-width="2"/>
@@ -493,6 +492,8 @@
         <circle cx="12" cy="17" r="1.4" fill="var(--pasture)"/>
       </svg>
     </div>
+    <!-- Jack 25/12/2026 : sous le titre, sur toutes les pages : bandeau ☁️ en ligne (placé ici par sync-fromagerie.js) puis sauvegarde sur le téléphone -->
+    <div id="bk-alert" class="bk-band" hidden style="margin-top:12px;"></div>
     <div id="dateDuJour" class="date-badge"></div>
     <div id="headerSyncBar" style="display:flex; margin-top:10px; align-items:center; gap:10px; flex-wrap:wrap;">
       <button type="button" id="headerSyncBtn" style="display:none; background:var(--pasture); color:var(--white); border:none; padding:9px 18px; font-size:0.85rem; border-radius:999px; box-shadow:var(--shadow-sm); align-items:center; gap:6px;">🔄 Synchroniser</button>
@@ -548,7 +549,6 @@
   </div>
 
   <div id="productionPage">
-  <div id="bk-alert" class="bk-band" hidden></div>
 
   <div id="productionFormToggle" style="text-align:center; cursor:pointer; padding:14px 8px; background:var(--pasture); border-radius:var(--radius); box-shadow:var(--shadow-sm); position:relative; margin-bottom:20px;">
     <span id="productionFormArrow" style="position:absolute; top:8px; right:10px; font-size:0.85rem; color:rgba(255,255,255,0.75);">▸</span>
