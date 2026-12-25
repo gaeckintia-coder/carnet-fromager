@@ -1178,9 +1178,10 @@
     <div class="section-title">
       <h2>Sauvegarde sur ce téléphone</h2>
     </div>
-    <p style="font-size:0.85rem;margin:0 0 8px;">En secours, en plus de la synchro ☁️ : un fichier rangé dans le téléphone (Téléchargements), à copier dans Drive. « Recharger » ajoute ce qui manque, sans rien effacer.</p>
+    <p style="font-size:0.85rem;margin:0 0 8px;">En secours, en plus de la synchro ☁️ : un fichier rangé dans le téléphone (Téléchargements), à copier dans Drive. « Envoyer à Claude » envoie le même fichier (choisir Claude, Drive ou Gmail dans le menu). « Recharger » ajoute ce qui manque, sans rien effacer.</p>
     <div style="margin-bottom:24px; display:flex; gap:10px; flex-wrap:wrap;">
       <button type="button" id="exportBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">💾 Sauvegarder (fichier)</button>
+      <button type="button" id="carnetPartageBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">📤 Envoyer à Claude</button>
       <button type="button" id="exportExcelBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Tableau Excel (pour lire)</button>
       <button type="button" id="importBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Recharger une sauvegarde</button>
       <input type="file" id="importFile" accept="application/json" style="display:none;">
@@ -6993,9 +6994,24 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     blProchain: BL_NEXT,
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const dateStr = new Date().toISOString().slice(0,10);
+  // Jack 25/12/2026 : « Envoyer à Claude » comme OviLink = même fichier, partagé par le menu Android
+  if(window.__carnetPartage){
+    window.__carnetPartage = false;
+    try{
+      const f = new File([blob], `suivi-lait-brebis-${dateStr}.json`, { type: 'application/json' });
+      if(navigator.canShare && navigator.canShare({ files:[f] })){
+        navigator.share({ files:[f], title:'Sauvegarde Carnet Fromager' }).then(() => {
+          try{ localStorage.setItem(LAST_EXPORT_KEY, Date.now().toString()); }catch(err){}
+          updateExportReminder();
+        }).catch(() => {});
+        return;
+      }
+    }catch(err){}
+    alert("Ce téléphone ne permet pas l'envoi direct. Le fichier va être enregistré : joins-le ensuite à Claude avec le trombone.");
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const dateStr = new Date().toISOString().slice(0,10);
   a.href = url;
   a.download = `suivi-lait-brebis-${dateStr}.json`;
   document.body.appendChild(a);
@@ -7049,6 +7065,7 @@ document.getElementById('exportExcelBtn').addEventListener('click', () => {
   updateExportReminder();
 });
 
+document.getElementById('carnetPartageBtn').addEventListener('click', () => { window.__carnetPartage = true; document.getElementById('exportBtn').click(); });
 document.getElementById('importBtn').addEventListener('click', () => {
   document.getElementById('importFile').click();
 });
