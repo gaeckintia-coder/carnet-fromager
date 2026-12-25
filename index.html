@@ -1183,6 +1183,12 @@
       <button type="button" id="importBtn" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">Importer des données</button>
       <input type="file" id="importFile" accept="application/json" style="display:none;">
     </div>
+    <!-- Jack 25/12/2026 : repartir d'un carnet vierge (comme un nouvel utilisateur), sans toucher à OviLink qui est sur le même site -->
+    <div class="section-title"><h2>Repartir à zéro</h2></div>
+    <div style="margin-bottom:24px;">
+      <p style="font-size:0.85rem;margin:0 0 8px;">Efface <b>toutes</b> les données du carnet sur ce téléphone (traite, fabrications, saloir, ventes, clients, réglages), pour repartir d'un carnet vierge. OviLink et KEENAN ne sont pas touchés. Impossible si « Données en ligne » est allumé (sinon l'effacement partirait sur l'autre téléphone).</p>
+      <button type="button" id="carnetZeroBtn" class="rm" style="border-color:var(--rust); color:var(--rust);">Repartir à zéro sur ce téléphone</button>
+    </div>
   </div>
 
   <div id="stockPage" style="display:none;">
@@ -7912,6 +7918,17 @@ REG_ITEM_BUILDERS.fromages = {
 };
 
 setReglagesLocked(true);
+</script>
+<script>
+// Jack 25/12/2026 : « Repartir à zéro » — n'efface que les clés du carnet (brebis:… et syf_…), jamais celles d'OviLink (cb_…, kn_…, sy_…)
+document.addEventListener('click',function(e){ if(!e.target||e.target.id!=='carnetZeroBtn') return;
+  if(localStorage.getItem('syf_on')==='1'){ alert('« Données en ligne » est allumé : éteins-le d’abord (Réglages → Données en ligne), sinon l’effacement partirait aussi sur l’autre téléphone.'); return }
+  if(!confirm('Effacer TOUTES les données du carnet sur ce téléphone ?\n\nTraite, fabrications, saloir, ventes, clients et réglages du carnet seront effacés.\nOviLink et KEENAN ne sont pas touchés.')) return;
+  var t=prompt('Pour confirmer, écris ZERO en majuscules :'); if(t!=='ZERO'){ alert('Rien n’a été effacé.'); return }
+  var ks=[]; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&(k.indexOf('brebis:')===0||k.indexOf('syf_')===0)) ks.push(k) }
+  ks.forEach(function(k){ localStorage.removeItem(k) });
+  try{ indexedDB.deleteDatabase('fromagerie-sync') }catch(x){}
+  alert(ks.length+' éléments du carnet effacés. Le carnet redémarre vierge.'); location.reload() });
 </script>
 </body>
 </html>
