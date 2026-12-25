@@ -622,6 +622,14 @@
   </div>
   <div id="tableHolder"></div>
 
+  <!-- Jack 25/12/2026 : sauvegarde en bas de l'écran d'accueil, comme le bandeau d'OviLink -->
+  <div id="homeBk" style="margin-top:24px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--white);">
+    <div id="homeBkTxt" style="font-size:0.85rem; margin-bottom:8px;"></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" onclick="document.getElementById('exportBtn').click()" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">💾 Sauvegarder</button>
+      <button type="button" onclick="document.getElementById('carnetPartageBtn').click()" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">📤 Envoyer à Claude</button>
+    </div>
+  </div>
   </div>
 
   <div id="ventesPage" style="display:none;">
@@ -2475,21 +2483,23 @@ function updateExportReminder(){
   }
 
   if(!lastExport){
-    el.innerHTML = `<span style="color:var(--rust); font-weight:600;">Aucun export réalisé pour l'instant — pensez à exporter vos données pour ne rien perdre.</span>`;
+    el.innerHTML = `<span style="color:var(--rust); font-weight:600;">Aucune sauvegarde pour l'instant — pense à sauvegarder pour ne rien perdre.</span>`;
     return;
   }
 
   const days = Math.floor((Date.now() - lastExport) / (1000*60*60*24));
   if(days <= 0){
-    el.innerHTML = `<span style="color:var(--slate);">Dernier export : aujourd'hui.</span>`;
+    el.innerHTML = `<span style="color:var(--slate);">Dernière sauvegarde : aujourd'hui.</span>`;
   } else if(days === 1){
-    el.innerHTML = `<span style="color:var(--slate);">Dernier export : hier.</span>`;
+    el.innerHTML = `<span style="color:var(--slate);">Dernière sauvegarde : hier.</span>`;
   } else if(days <= 7){
-    el.innerHTML = `<span style="color:var(--slate);">Dernier export : il y a ${days} jours.</span>`;
+    el.innerHTML = `<span style="color:var(--slate);">Dernière sauvegarde : il y a ${days} jours.</span>`;
   } else {
-    el.innerHTML = `<span style="color:var(--rust); font-weight:600;">Dernier export : il y a ${days} jours — pensez à refaire un export.</span>`;
+    el.innerHTML = `<span style="color:var(--rust); font-weight:600;">Dernière sauvegarde : il y a ${days} jours — pense à refaire une sauvegarde.</span>`;
   }
 }
+
+(function(){ const _u = updateExportReminder; updateExportReminder = function(){ _u(); try{ const t=document.getElementById('homeBkTxt'); const h=document.getElementById('exportReminder').innerHTML; t.innerHTML = h || '<span style="color:var(--slate);">Sauvegarde de secours du carnet.</span>'; }catch(e){} }; setTimeout(function(){ try{ updateExportReminder() }catch(e){} }, 0); })();
 
 function render(){
   // Même date : la fabrication la plus récemment saisie (id le plus grand, car
