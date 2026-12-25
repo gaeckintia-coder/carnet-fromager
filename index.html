@@ -462,6 +462,16 @@
   body.saisie-fullscreen .wrap{
     padding-top:18px;
   }
+/* Jack 25/12/2026 : bandeau sauvegarde identique à OviLink */
+.bk-band{border-radius:16px;padding:12px 14px;margin:0 0 14px;font-size:17px;line-height:1.35;border:3px solid}
+.bk-ok{background:#e3f3e6;border-color:#2f7d4a;color:#1d4d2e}
+.bk-warn{background:#ffe0b2;border-color:#ef8a00;color:#5a3300}
+.bk-fort{background:#ff9800;border-color:#e65100;color:#2b1600;animation:bkpulse 1.6s ease-in-out infinite}
+@keyframes bkpulse{50%{box-shadow:0 0 0 6px rgba(255,152,0,.35)}}
+.bk-band .bk-row{display:flex;gap:8px;margin-top:6px}
+.bk-band .bk-row button{flex:1 1 auto;min-width:0;padding:10px 4px;font-size:14.5px;line-height:1.2;border-radius:10px}
+.bk-band .bk-go{background:var(--pasture);color:#fff;border:none}
+.bk-band .bk-sh{background:#fff;color:var(--pasture);border:1px solid var(--pasture)}
 </style>
 <!-- Jack 24/12/2026 : données en ligne (Firebase), éteint par défaut ; à garder -->
 <script src="sync-fromagerie.js" charset="utf-8"></script>
@@ -538,6 +548,7 @@
   </div>
 
   <div id="productionPage">
+  <div id="bk-alert" class="bk-band" hidden></div>
 
   <div id="productionFormToggle" style="text-align:center; cursor:pointer; padding:14px 8px; background:var(--pasture); border-radius:var(--radius); box-shadow:var(--shadow-sm); position:relative; margin-bottom:20px;">
     <span id="productionFormArrow" style="position:absolute; top:8px; right:10px; font-size:0.85rem; color:rgba(255,255,255,0.75);">▸</span>
@@ -625,14 +636,6 @@
   <div id="tableHolder"></div>
   </div>
 
-  <!-- Jack 25/12/2026 : sauvegarde en bas de l'écran d'accueil, comme le bandeau d'OviLink -->
-  <div id="homeBk" style="margin-top:24px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--white);">
-    <div id="homeBkTxt" style="font-size:0.85rem; margin-bottom:8px;"></div>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <button type="button" onclick="document.getElementById('exportBtn').click()" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">💾 Sauvegarder</button>
-      <button type="button" onclick="document.getElementById('carnetPartageBtn').click()" style="background:transparent; color:var(--pasture); border:1px solid var(--pasture);">📤 Envoyer à Claude</button>
-    </div>
-  </div>
   </div>
 
   <div id="ventesPage" style="display:none;">
@@ -2501,8 +2504,6 @@ function updateExportReminder(){
     el.innerHTML = `<span style="color:var(--rust); font-weight:600;">Dernière sauvegarde : il y a ${days} jours — pense à refaire une sauvegarde.</span>`;
   }
 }
-
-(function(){ const _u = updateExportReminder; updateExportReminder = function(){ _u(); try{ const t=document.getElementById('homeBkTxt'); const h=document.getElementById('exportReminder').innerHTML; t.innerHTML = h || '<span style="color:var(--slate);">Sauvegarde de secours du carnet.</span>'; }catch(e){} }; setTimeout(function(){ try{ updateExportReminder() }catch(e){} }, 0); })();
 
 function render(){
   // Même date : la fabrication la plus récemment saisie (id le plus grand, car
@@ -7015,7 +7016,7 @@ document.getElementById('exportBtn').addEventListener('click', () => {
       const f = new File([blob], `suivi-lait-brebis-${dateStr}.json`, { type: 'application/json' });
       if(navigator.canShare && navigator.canShare({ files:[f] })){
         navigator.share({ files:[f], title:'Sauvegarde Carnet Fromager' }).then(() => {
-          try{ localStorage.setItem(LAST_EXPORT_KEY, Date.now().toString()); }catch(err){}
+          try{ localStorage.setItem(LAST_EXPORT_KEY, Date.now().toString()); localStorage.setItem('cf_bkn','0'); setTimeout(window.bkCheckC||function(){},50); }catch(err){}
           updateExportReminder();
         }).catch(() => {});
         return;
@@ -7031,7 +7032,7 @@ document.getElementById('exportBtn').addEventListener('click', () => {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-  try{ localStorage.setItem(LAST_EXPORT_KEY, Date.now().toString()); }catch(err){}
+  try{ localStorage.setItem(LAST_EXPORT_KEY, Date.now().toString()); localStorage.setItem('cf_bkn','0'); setTimeout(window.bkCheckC||function(){},50); }catch(err){}
   updateExportReminder();
 });
 
@@ -7074,7 +7075,7 @@ document.getElementById('exportExcelBtn').addEventListener('click', () => {
   const dateStr = new Date().toISOString().slice(0,10);
   XLSX.writeFile(wb, `suivi-lait-brebis-${dateStr}.xlsx`);
 
-  try{ localStorage.setItem(LAST_EXPORT_KEY, Date.now().toString()); }catch(err){}
+  // (Excel = tableau à lire, pas une sauvegarde : ne change pas la date de sauvegarde)
   updateExportReminder();
 });
 
@@ -7977,6 +7978,35 @@ document.addEventListener('click',function(e){ if(!e.target||e.target.id!=='carn
     if(QUIT && Date.now()-QUIT<2500){ try{ window.close() }catch(e){} setTimeout(function(){ history.back() },150); return }
     QUIT=Date.now(); toastC('Appuyez encore sur Retour pour quitter l’appli'); history.pushState({cf:1},'') });
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+<script>
+/* Jack 25/12/2026 : bandeau sauvegarde comme OviLink. Compte les modifications depuis la dernière sauvegarde (compteur propre à ce téléphone, cf_bkn).
+   Vert : rien à sauvegarder · orange : à faire · orange vif qui clignote : 20 modif. ou plus, ou plus de 7 jours. */
+(function(){
+  var IGN=/^brebis:(lastExport|syncUrl|syncToken|saloirPause|saloirPoidsParLot)$/, PRET=false, t=null;
+  setTimeout(function(){PRET=true},4000);
+  var set0=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){
+    var avant=null; try{ avant=this.getItem(k) }catch(e){}
+    set0.apply(this,arguments);
+    try{ if(this===localStorage && PRET && String(k).indexOf('brebis:')===0 && !IGN.test(k) && avant!==String(v)){
+      set0.call(localStorage,'cf_bkn',String(+(localStorage.getItem('cf_bkn')||0)+1)); clearTimeout(t); t=setTimeout(bkCheckC,300) } }catch(e){}
+  };
+  function bkCheckC(){
+    var al=document.getElementById('bk-alert'); if(!al) return;
+    var n=+(localStorage.getItem('cf_bkn')||0), raw=localStorage.getItem('brebis:lastExport'), q=raw?new Date(parseInt(raw,10)):null, j=null, qTxt='jamais';
+    if(q){ var a=new Date(); a.setHours(12,0,0,0); var b=new Date(q); b.setHours(12,0,0,0); j=Math.round((a-b)/86400000);
+      qTxt=j===0?'aujourd’hui à '+q.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}).replace(':',' h '):j===1?'hier':'il y a '+j+' jours' }
+    var niv=(n===0&&q)?'ok':(n>=20||j==null||j>=7)?'fort':'warn';
+    al.hidden=false; al.className='bk-band bk-'+niv;
+    al.innerHTML='<div>Sauvegarde : <b>'+qTxt+'</b> · '+(n===0?'aucune modif. depuis':'<b>'+n+'</b> modif. depuis')+'</div>'+
+      '<div class="bk-row"><button type="button" class="bk-go" id="bk-go">💾 Sauvegarder</button><button type="button" class="bk-sh" id="bk-sh">📤 Envoyer à Claude</button></div>';
+    document.getElementById('bk-go').onclick=function(){ document.getElementById('exportBtn').click() };
+    document.getElementById('bk-sh').onclick=function(){ document.getElementById('carnetPartageBtn').click() };
+  }
+  window.bkCheckC=bkCheckC;
+  bkCheckC();
 })();
 </script>
 </body>
