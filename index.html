@@ -597,6 +597,7 @@
       <div>
         <label for="transforme">Lait transformé (L)</label>
         <input type="number" id="transforme" min="0" step="0.1" placeholder="ex. 180.5" required>
+        <div class="hint" id="prodJourLive" style="display:none; margin-top:4px; font-weight:600;"></div>
       </div>
       <div id="precoDosesFields" style="grid-column: span 1; display:grid; grid-template-columns: 1fr; gap:12px;"></div>
     </div>
@@ -2690,7 +2691,7 @@ function brebisDepuisOviLink(pur){
 }
 function openProductionForm(){
   document.getElementById('entryForm').style.display = '';
-  try{ brebisDepuisOviLink(); }catch(e){}
+  try{ brebisDepuisOviLink(); }catch(e){} setTimeout(function(){ try{ prodJourLive(); }catch(e){} },0);
   document.getElementById('productionFormArrow').textContent = '▾';
   enterSaisieFullscreen(document.getElementById('entryForm'));
 }
@@ -6924,6 +6925,12 @@ render();
 loadEntries();
 
 document.getElementById('transforme').addEventListener('input', updatePrecoNbre);
+// Jack 25/12/2026 : litrage par jour et par brebis affiché pendant la saisie (même calcul que l'historique)
+function prodJourLive(){ const el=document.getElementById('prodJourLive'); if(!el) return;
+  const v=productionJournaliere({ transforme:parseFloat(document.getElementById('transforme').value), nbTraites:parseFloat(document.getElementById('nbTraites').value), brebis:parseFloat(document.getElementById('brebis').value) });
+  if(v===null||!isFinite(v)||!document.getElementById('brebis').required){ el.style.display='none'; return; }
+  el.textContent='≈ '+fmt(v,3)+' L par brebis et par jour'; el.style.display=''; }
+['transforme','nbTraites','brebis'].forEach(id=>document.getElementById(id).addEventListener('input', prodJourLive));
 document.getElementById('transforme').addEventListener('input', updatePrecoDoses);
 document.getElementById('date').addEventListener('input', previewLotNumber);
 document.getElementById('date').addEventListener('input', () => {
