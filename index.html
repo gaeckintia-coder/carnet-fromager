@@ -6811,6 +6811,7 @@ function setReglagesLocked(locked){
     // Le déverrouillage et le simple affichage (voir les inactifs) restent toujours disponibles.
     if(el.id === 'reglagesUnlockBtn' || el.id === 'clientsShowInactifs') return;
     if(el.closest && el.closest('#sy-pan')) return;   // Jack 24/12 : « Données en ligne » n'est pas un réglage à verrouiller
+    if(['exportBtn','carnetPartageBtn','exportExcelBtn'].includes(el.id)) return;   // Jack 26/12 : sauvegarder n'est pas modifier (le verrou bloquait les boutons du bandeau)
     el.disabled = locked;
   });
   document.getElementById('reglagesLockStatus').textContent = locked
