@@ -3512,9 +3512,9 @@ document.getElementById('tabMouvementsGroup').addEventListener('click', () => sw
 document.getElementById('tabConsultationGroup').addEventListener('click', () => switchTab('consultationGroup'));
 document.getElementById('tabReglages').addEventListener('click', () => switchTab('reglages'));
 document.getElementById('stockValoDateSelect').addEventListener('change', renderStockValorisation);
-document.getElementById('monthlyPrintBtn').addEventListener('click', () => window.print());
+document.getElementById('monthlyPrintBtn').addEventListener('click', () => proposerImpression(document.getElementById('monthlyPrintArea'), null));
 
-document.getElementById('stockPrintBtn').addEventListener('click', () => window.print());
+document.getElementById('stockPrintBtn').addEventListener('click', () => proposerImpression(document.getElementById('stockPrintArea'), null));
 document.getElementById('saloirCampagne').addEventListener('change', refreshSaloirCntInfos);
 document.getElementById('saloirMoisSelect').addEventListener('change', (ev) => {
   renderSaloirDestinataireTable(ev.target.value);
@@ -5263,7 +5263,7 @@ function renderRapport(){
 }
 document.getElementById('rapportDateSelect').addEventListener('change', renderRapport);
 updateRapportMenuLabel();
-document.getElementById('rapportPrintBtn').addEventListener('click', () => imprimerZoneIsolee(document.getElementById('rapportPrintArea')));
+document.getElementById('rapportPrintBtn').addEventListener('click', () => proposerImpression(document.getElementById('rapportPrintArea'), null, () => imprimerZoneIsolee(document.getElementById('rapportPrintArea'))));
 
 function renderSaloirDestinataireTable(selectedValue){
   const holder = document.getElementById('saloirDestinataireHolder');
@@ -5928,7 +5928,7 @@ function renderProdCalendar(){
     </div>
     <button type="button" id="prodCalendarPrintBtn" style="margin-top:14px;">Imprimer ce calendrier</button>
   `;
-  document.getElementById('prodCalendarPrintBtn').addEventListener('click', () => window.print());
+  document.getElementById('prodCalendarPrintBtn').addEventListener('click', () => proposerImpression(document.getElementById('prodCalendarPrintArea'), null));
 }
 
 function renderLotTrace(){
@@ -6016,7 +6016,7 @@ function renderLotTrace(){
     <div id="lotTracePrintArea">${fermeInfoHeader(true)}${cards}</div>
     <button type="button" id="lotTracePrintBtn">Imprimer ce rapport</button>
   `;
-  document.getElementById('lotTracePrintBtn').addEventListener('click', () => window.print());
+  document.getElementById('lotTracePrintBtn').addEventListener('click', () => proposerImpression(document.getElementById('lotTracePrintArea'), null));
 }
 
 function renderSaloirParDestinataire(){
@@ -6165,6 +6165,208 @@ function printBL(id){
 // complète de sa fiche client), nombre exact de colis (nombre de fromages ÷ nombre
 // par colis réglé sur chaque moule, arrondi au colis entier), poids exact comme
 // au BL, date de livraison prévue (jour + 2 jours ouvrés) et une case signature par partie. =====
+// ============================================================================
+// Jack 28/12/2026 : même système que sur OviLink — l'impression directe
+// (Chrome → imprimante) bloque parfois, alors que partager un vrai fichier
+// PDF vers l'appli de l'imprimante marche toujours. Moteur de PDF repris
+// presque tel quel d'OviLink (pdfTxt/pdfEsc/pdfLarg/pdfCoupe/pdfBlocs/
+// pdfAssemble) : pas de bibliothèque à télécharger, marche sans connexion.
+// Seule différence : pdfFaire() prend ici n'importe quelle zone imprimable
+// de CETTE appli en argument (chaque rapport a la sienne), au lieu d'un seul
+// conteneur #print-reg partagé comme sur OviLink — et toujours en A4
+// portrait, puisque c'est le seul format utilisé ici.
+//
+// Portée (accord avec Jack le 28/12/2026) : les 5 rapports "ordinaires"
+// (campagne, stock, rapport annuel, calendrier de production, traçabilité)
+// passent par ce moteur générique, qui lit le tableau/texte de la zone telle
+// quelle. Le bon de livraison et la lettre de voiture restent pour l'instant
+// en impression directe uniquement : leurs blocs signature côte à côte et
+// leurs sauts de page forcés (2 exemplaires) ne passeraient pas correctement
+// par ce lecteur générique — comme sur OviLink, un document officiel de ce
+// genre demanderait un générateur de PDF qui lui soit propre, pas celui-ci.
+// Bloc volontairement isolé : rien ici ne dépend du reste de l'appli, et
+// rien d'existant n'est modifié à part les 5 points d'accroche (les
+// gestionnaires de clic des 5 boutons "Imprimer" concernés), qui appellent
+// désormais proposerImpression() au lieu de window.print() directement.
+// ============================================================================
+const PDF_W1252 = {'€':128,'‚':130,'„':132,'…':133,'†':134,'‡':135,'‰':137,'‹':139,'Œ':140,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153,'›':155,'œ':156,'Ÿ':159};
+const PDF_REMP = {'♂':'M','♀':'F','✔':'oui','✓':'oui','✘':'non','✗':'non','✕':'x','→':'->','←':'<-','≈':'~','≤':'<=','≥':'>=','★':'*','✝':'†','−':'-','·':'·','▲':'^','▼':'v','⚠':'!','🚫':'','📍':'','🖨':'','📄':''};
+function pdfTxt(s){ let o=''; for(const ch of String(s)){ if(PDF_REMP[ch]!=null){ o+=PDF_REMP[ch]; continue; } const c=ch.codePointAt(0); if(c<256) o+=ch; else if(PDF_W1252[ch]) o+=String.fromCharCode(PDF_W1252[ch]); else if(c>=0x2000) o+=''; else o+='?'; } return o.replace(/\s+/g,' ').trim(); }
+const pdfEsc = s => s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+let _pdfCtx = null;
+function pdfLarg(t, taille, gras){ if(!_pdfCtx) _pdfCtx = document.createElement('canvas').getContext('2d'); _pdfCtx.font = (gras ? 'bold ' : '') + taille + 'px Helvetica, Arial, sans-serif'; return _pdfCtx.measureText(t).width; }
+function pdfCoupe(t, l, taille, gras){
+  const R = [];
+  String(t).split('\n').forEach(par => {
+    const mots = pdfTxt(par).split(' ');
+    let cur = '';
+    mots.forEach(w => {
+      const essai = cur ? cur + ' ' + w : w;
+      if(pdfLarg(essai, taille, gras) <= l || !cur) cur = essai; else { R.push(cur); cur = w; }
+    });
+    R.push(cur);
+  });
+  return R.filter((x,i) => x || i === 0);
+}
+// Lit une zone imprimable de l'appli : titres/textes et tableaux (en-tête
+// répété en haut de chaque page du PDF).
+function pdfBlocs(el){
+  const B = [];
+  const texte = n => { const t = (n.innerText || n.textContent || '').trim(); if(t) B.push({ t:'txt', s:t, h:/^H[1-3]$/.test(n.tagName) ? (n.tagName==='H1'?13:10.5) : 8.5, b:/^H[1-3]$/.test(n.tagName) }); };
+  const lig = tr => [...tr.children].filter(c => /^T[DH]$/.test(c.tagName)).map(c => (c.innerText || c.textContent || '').trim());
+  const walk = n => {
+    [...n.childNodes].forEach(c => {
+      if(c.nodeType === 3){ const t = c.textContent.trim(); if(t) B.push({ t:'txt', s:t, h:8.5 }); return; }
+      if(c.nodeType !== 1) return;
+      if(c.tagName === 'TABLE'){
+        const th = c.tHead ? [...c.tHead.rows].map(lig) : [];
+        let tb = [...(c.tBodies.length ? [...c.tBodies].flatMap(b => [...b.rows]) : [...c.rows].filter(r => !c.tHead || r.parentNode !== c.tHead))].map(lig).filter(r => r.length);
+        if(!th.length && c.rows[0] && c.rows[0].querySelector('th')){ th.push(tb.shift()); }
+        B.push({ t:'tab', head:th, rows:tb });
+        return;
+      }
+      if(c.querySelector('table') || [...c.children].some(k => /^(DIV|H1|H2|H3|H4|P|DETAILS|SECTION|UL|OL|LI|DL|TABLE)$/.test(k.tagName))) walk(c); else texte(c);
+    });
+  };
+  // Lu hors écran, à une largeur fixe correspondant à la page PDF : les
+  // retours à la ligne (innerText) reflètent la mise en page du PDF, pas
+  // celle de l'écran du moment (identique à OviLink).
+  const old = el.getAttribute('style') || '';
+  el.setAttribute('style', 'display:block; position:absolute; left:-10000px; top:0; width:760px; font:11px Arial,sans-serif;');
+  try{ walk(el); } finally { el.setAttribute('style', old); }
+  return B;
+}
+// Construit le PDF (toujours A4 portrait, seul format utilisé dans cette appli).
+function pdfFaire(el){
+  const W = 595.28, H = 841.89, M = 26, LW = W - 2*M, pages = [];
+  let ops = [], y = M;
+  const nouv = () => { if(ops.length) pages.push(ops); ops = []; y = M; };
+  const ecr = (x, yy, t, taille, gras) => ops.push(`BT /${gras?'F2':'F1'} ${taille} Tf ${x.toFixed(1)} ${(H-yy).toFixed(1)} Td (${pdfEsc(t)}) Tj ET`);
+  const cadre = (x, yy, w, h) => ops.push(`${x.toFixed(1)} ${(H-yy-h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S`);
+  ops.push('0.5 w');
+  pdfBlocs(el).forEach(b => {
+    if(b.t === 'txt'){
+      const L = pdfCoupe(b.s, LW, b.h, b.b), lh = b.h * 1.25;
+      L.forEach(l => { if(y + lh > H - M){ nouv(); ops.push('0.5 w'); } ecr(M, y+b.h, l, b.h, b.b); y += lh; });
+      y += 3;
+      return;
+    }
+    const T = 7.5, lh = T * 1.22, pad = 2.5, nc = Math.max(...[...b.head, ...b.rows].map(r => r.length));
+    const all = [...b.head, ...b.rows], mn = [], mx = [];
+    all.forEach(r => r.forEach((c,i) => {
+      const L = String(c).split('\n').map(x => pdfTxt(x));
+      const g = b.head.includes(r);
+      mn[i] = Math.max(mn[i]||0, ...L.flatMap(x => x.split(' ')).map(w => pdfLarg(w, T, g)));
+      mx[i] = Math.max(mx[i]||0, ...L.map(x => pdfLarg(x, T, g)));
+    }));
+    for(let i=0; i<nc; i++){ mn[i] = Math.max(mn[i]||0, 10) + 2*pad; mx[i] = Math.min(Math.max(mx[i]||0, 10) + 2*pad, LW*0.6); if(mx[i] < mn[i]) mx[i] = mn[i]; }
+    const sMn = mn.reduce((a,c) => a+c, 0), sMx = mx.reduce((a,c) => a+c, 0);
+    const cw = sMx <= LW ? mx.slice() : sMn >= LW ? mn.map(w => w*LW/sMn) : mn.map((w,i) => w + (mx[i]-w)*(LW-sMn)/(sMx-sMn));
+    const ligne = (r, gras) => { const C = r.map((c,i) => pdfCoupe(c, cw[i]-2*pad, T, gras)), h = Math.max(1, ...C.map(c => c.length))*lh + 2*pad; return { C, h, gras }; };
+    const H0 = b.head.map(r => ligne(r, true));
+    const dessine = L => { let x = M; L.C.forEach((c,i) => { cadre(x, y, cw[i], L.h); c.forEach((t,j) => ecr(x+pad, y+pad+T+j*lh, t, T, L.gras)); x += cw[i]; }); for(let i=L.C.length; i<nc; i++){ cadre(x, y, cw[i], L.h); x += cw[i]; } y += L.h; };
+    const entete = () => H0.forEach(dessine);
+    if(y + (H0[0]?H0[0].h:0) + lh*2 > H - M){ nouv(); ops.push('0.5 w'); }
+    entete();
+    b.rows.forEach(r => { const L = ligne(r, false); if(y + L.h > H - M){ nouv(); ops.push('0.5 w'); entete(); } dessine(L); });
+    y += 6;
+  });
+  nouv();
+  return pdfAssemble(pages, W, H, (i,n) => `BT /F1 7 Tf ${(W-M-40).toFixed(1)} ${(M/2).toFixed(1)} Td (${i+1} / ${n}) Tj ET`);
+}
+// Assemble le fichier PDF (objets, table des positions) ; polices F1
+// Helvetica, F2 gras — pure fonction, aucune dépendance au DOM.
+function pdfAssemble(pages, W, H, pied){
+  const obj = []; const add = s => { obj.push(s); return obj.length; };
+  const cat = add(''), pg = add('');
+  const fo = ['Helvetica','Helvetica-Bold','Helvetica-Oblique','Helvetica-BoldOblique'].map(f => add(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`));
+  const kids = [];
+  pages.forEach((p) => {
+    const s = p.join('\n') + '\n' + (pied ? pied(kids.length, pages.length) : '');
+    const c = add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);
+    kids.push(add(`<< /Type /Page /Parent ${pg} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << ${fo.map((f,j) => '/F'+(j+1)+' '+f+' 0 R').join(' ')} >> >> /Contents ${c} 0 R >>`));
+  });
+  obj[cat-1] = `<< /Type /Catalog /Pages ${pg} 0 R >>`;
+  obj[pg-1] = `<< /Type /Pages /Kids [${kids.map(k => k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+  const pos = [];
+  obj.forEach((o,i) => { pos.push(out.length); out += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xr = out.length;
+  out += `xref\n0 ${obj.length+1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10,'0')+' 00000 n \n').join('') + `trailer\n<< /Size ${obj.length+1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const u = new Uint8Array(out.length);
+  for(let i=0; i<out.length; i++) u[i] = out.charCodeAt(i) & 255;
+  return { blob: new Blob([u], { type:'application/pdf' }), pages: pages.length };
+}
+// Petit avis temporaire, indépendant du bandeau "Appuyez encore sur Retour"
+// (qui vit dans son propre bloc plus bas) : on partage juste le même <div>
+// visuel #carnetToast, sans dépendre de son code.
+function carnetToastPdf(t){
+  let d = document.getElementById('carnetToast');
+  if(!d){ d = document.createElement('div'); d.id = 'carnetToast';
+    d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#223225;color:#fff;padding:10px 16px;border-radius:999px;font-size:0.95rem;z-index:99999;box-shadow:0 2px 10px rgba(0,0,0,.25);max-width:90vw;text-align:center';
+    document.body.appendChild(d);
+  }
+  d.textContent = t; d.style.display = 'block';
+  clearTimeout(carnetToastPdf._t);
+  carnetToastPdf._t = setTimeout(() => { d.style.display = 'none'; }, 3000);
+}
+// Fabrique le PDF depuis une zone et le partage (appli de l'imprimante) ou,
+// à défaut, le télécharge.
+async function pdfPartager(area, titre){
+  const t = (titre || (area.querySelector('h1,h2') || {}).textContent || 'Mon Carnet Fromager').trim();
+  const nom = (t.replace(/[^\wÀ-ÿ °–-]+/g,'').replace(/\s+/g,' ').trim().slice(0,60) || 'Rapport') + ' ' + todayISO() + '.pdf';
+  let r;
+  try{ r = pdfFaire(area); }catch(e){ window.alert('PDF impossible : ' + e.message); return; }
+  const f = new File([r.blob], nom, { type:'application/pdf' });
+  try{
+    if(navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f], title:nom }); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(r.blob); a.download = nom;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  carnetToastPdf('PDF enregistré dans Téléchargements (' + r.pages + ' page' + (r.pages > 1 ? 's' : '') + ')');
+}
+// Petite feuille en bas d'écran, comme sur OviLink : choix entre PDF
+// (recommandé) et impression directe, pour un bouton "Imprimer" donné.
+let PROPOSER_IMPRESSION_ETAT = null;
+function proposerImpression(area, titre, impressionDirecte){
+  if(!area) return;
+  PROPOSER_IMPRESSION_ETAT = { area, titre, impressionDirecte: impressionDirecte || (() => window.print()) };
+  let w = document.getElementById('impressionChoixOverlay');
+  if(!w){
+    w = document.createElement('div');
+    w.id = 'impressionChoixOverlay';
+    w.style.cssText = 'position:fixed; inset:0; z-index:500; background:rgba(0,0,0,0.45); display:none; align-items:flex-end; justify-content:center;';
+    document.body.appendChild(w);
+    w.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button');
+      if(ev.target === w || (btn && btn.dataset.impx === 'annuler')){ w.style.display = 'none'; return; }
+      if(!btn || !PROPOSER_IMPRESSION_ETAT) return;
+      if(btn.dataset.impx === 'pdf'){
+        btn.disabled = true;
+        btn.textContent = 'Préparation du PDF…';
+        await pdfPartager(PROPOSER_IMPRESSION_ETAT.area, PROPOSER_IMPRESSION_ETAT.titre);
+        w.style.display = 'none';
+        return;
+      }
+      if(btn.dataset.impx === 'direct'){
+        w.style.display = 'none';
+        setTimeout(() => PROPOSER_IMPRESSION_ETAT.impressionDirecte(), 80);
+      }
+    });
+  }
+  w.innerHTML = `
+    <div style="background:var(--white); width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:16px 16px calc(20px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px;">
+      <b style="font-size:1.1rem;">${(titre || (area.querySelector('h1,h2')||{}).textContent || 'Imprimer').toString().trim().replace(/</g,'&lt;')}</b>
+      <button type="button" data-impx="pdf" style="padding:16px; font-size:1.05rem;">📄 PDF → appli de l'imprimante</button>
+      <div class="hint">Le PDF s'ouvre dans le partage : choisis l'appli de l'imprimante (ou enregistre-le).</div>
+      <button type="button" class="ghost" data-impx="direct" style="border:1px solid var(--line); padding:12px;">🖨 Impression directe</button>
+      <button type="button" class="ghost" data-impx="annuler" style="border:1px solid var(--line); padding:12px;">Annuler</button>
+    </div>`;
+  w.style.display = 'flex';
+}
+
 // Imprime UNE zone (BL, lettre de voiture) seule : le reste de l'appli est retiré
 // le temps de l'impression, sinon il occupe de la place invisible et le navigateur
 // sort des pages blanches. Tout est remis en place ensuite.
