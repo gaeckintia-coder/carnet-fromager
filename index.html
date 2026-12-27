@@ -911,6 +911,13 @@
       <div id="saloirHolder"></div>
       <div id="blPrintArea" style="display:none;"></div>
       <div id="lvPrintArea" style="display:none;"></div>
+      <!-- Jack 28/12 : #lvPrintArea contient les 2 exemplaires dupliqués (pour
+           l'impression directe, qui a besoin de 2 pages physiques identiques
+           dans le DOM). #lvPdfSource ne contient qu'UN SEUL exemplaire : le
+           PDF applique lui-même, séparément, le nombre d'exemplaires choisi
+           par Jack (voir proposerImpression / pdfFairePlusieurs), donc on ne
+           doit pas lui donner un contenu déjà dupliqué. -->
+      <div id="lvPdfSource" style="display:none;"></div>
     </div>
 
     <div id="histoMouvementsBody" style="display:none;">
@@ -6156,7 +6163,8 @@ function printBL(id){
   // #ventesPage (il est niché dans l'historique des sorties), donc l'ancien
   // code cachait par erreur son propre conteneur parent, qui masquait à son
   // tour #blPrintArea malgré son display:block.
-  imprimerZoneIsolee(document.getElementById('blPrintArea'));
+  const blArea = document.getElementById('blPrintArea');
+  proposerImpression(blArea, null, () => imprimerZoneIsolee(blArea));
 }
 
 // ===== Lettre de voiture (LV) : le 2e document à remettre au transporteur en cas
@@ -6213,11 +6221,22 @@ function pdfCoupe(t, l, taille, gras){
 function pdfBlocs(el){
   const B = [];
   const texte = n => { const t = (n.innerText || n.textContent || '').trim(); if(t) B.push({ t:'txt', s:t, h:/^H[1-3]$/.test(n.tagName) ? (n.tagName==='H1'?13:10.5) : 8.5, b:/^H[1-3]$/.test(n.tagName) }); };
-  const lig = tr => [...tr.children].filter(c => /^T[DH]$/.test(c.tagName)).map(c => (c.innerText || c.textContent || '').trim());
+  // Jack 28/12 : une cellule colspan="N" (ex. la ligne "Sous-total" du BL,
+  // la fiche dépliée du calendrier de production) occupe N colonnes à
+  // l'écran — on la traduit en N cellules PDF (le texte dans la première,
+  // vide ensuite) pour rester aligné avec l'en-tête du tableau.
+  const lig = tr => [...tr.children].filter(c => /^T[DH]$/.test(c.tagName)).flatMap(c => {
+    const span = Math.max(1, parseInt(c.getAttribute('colspan') || '1', 10));
+    return [(c.innerText || c.textContent || '').trim(), ...Array(span - 1).fill('')];
+  });
   const walk = n => {
     [...n.childNodes].forEach(c => {
       if(c.nodeType === 3){ const t = c.textContent.trim(); if(t) B.push({ t:'txt', s:t, h:8.5 }); return; }
       if(c.nodeType !== 1) return;
+      // Jack 28/12 : un élément en page-break-before:always (ex. le 2e
+      // exemplaire de la lettre de voiture) force une nouvelle page PDF,
+      // comme il force déjà une nouvelle page à l'impression directe.
+      if(/page-break-before\s*:\s*always/i.test(c.getAttribute('style') || '')) B.push({ t:'saut' });
       if(c.tagName === 'TABLE'){
         const th = c.tHead ? [...c.tHead.rows].map(lig) : [];
         let tb = [...(c.tBodies.length ? [...c.tBodies].flatMap(b => [...b.rows]) : [...c.rows].filter(r => !c.tHead || r.parentNode !== c.tHead))].map(lig).filter(r => r.length);
@@ -6236,8 +6255,11 @@ function pdfBlocs(el){
   try{ walk(el); } finally { el.setAttribute('style', old); }
   return B;
 }
-// Construit le PDF (toujours A4 portrait, seul format utilisé dans cette appli).
-function pdfFaire(el){
+// Construit les pages (avant assemblage PDF), toujours A4 portrait — seul
+// format utilisé dans cette appli. Séparé de pdfFaire() pour permettre à
+// pdfFairePlusieurs() de répéter un même jeu de pages (ex. "exemplaires"
+// d'une lettre de voiture) sans reconstruire ni dupliquer le HTML source.
+function pdfPages(el){
   const W = 595.28, H = 841.89, M = 26, LW = W - 2*M, pages = [];
   let ops = [], y = M;
   const nouv = () => { if(ops.length) pages.push(ops); ops = []; y = M; };
@@ -6245,6 +6267,12 @@ function pdfFaire(el){
   const cadre = (x, yy, w, h) => ops.push(`${x.toFixed(1)} ${(H-yy-h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S`);
   ops.push('0.5 w');
   pdfBlocs(el).forEach(b => {
+    if(b.t === 'saut'){
+      // Ne force une nouvelle page que si quelque chose a déjà été dessiné
+      // sur la page en cours (sinon : page blanche inutile en tête de PDF).
+      if(y > M){ nouv(); ops.push('0.5 w'); }
+      return;
+    }
     if(b.t === 'txt'){
       const L = pdfCoupe(b.s, LW, b.h, b.b), lh = b.h * 1.25;
       L.forEach(l => { if(y + lh > H - M){ nouv(); ops.push('0.5 w'); } ecr(M, y+b.h, l, b.h, b.b); y += lh; });
@@ -6272,7 +6300,22 @@ function pdfFaire(el){
     y += 6;
   });
   nouv();
+  return { pages, W, H, M };
+}
+// Construit le PDF depuis une zone, en un seul exemplaire.
+function pdfFaire(el){
+  const { pages, W, H, M } = pdfPages(el);
   return pdfAssemble(pages, W, H, (i,n) => `BT /F1 7 Tf ${(W-M-40).toFixed(1)} ${(M/2).toFixed(1)} Td (${i+1} / ${n}) Tj ET`);
+}
+// Jack 28/12 : construit le même PDF répété en plusieurs exemplaires (ex. la
+// lettre de voiture : un pour l'expéditeur, un pour le transporteur), sans
+// reconstruire ni dupliquer le HTML source — juste le jeu de pages déjà
+// calculé, répété tel quel.
+function pdfFairePlusieurs(el, nbExemplaires){
+  const { pages, W, H, M } = pdfPages(el);
+  const n = Math.max(1, parseInt(nbExemplaires, 10) || 1), k = pages.length || 1, toutes = [];
+  for(let ex = 0; ex < n; ex++) toutes.push(...pages);
+  return pdfAssemble(toutes, W, H, (i,total) => `BT /F1 7 Tf ${(W-M-40).toFixed(1)} ${(M/2).toFixed(1)} Td (page ${(i%k)+1} / ${k} — exemplaire ${Math.floor(i/k)+1} / ${n}) Tj ET`);
 }
 // Assemble le fichier PDF (objets, table des positions) ; polices F1
 // Helvetica, F2 gras — pure fonction, aucune dépendance au DOM.
@@ -6312,11 +6355,11 @@ function carnetToastPdf(t){
 }
 // Fabrique le PDF depuis une zone et le partage (appli de l'imprimante) ou,
 // à défaut, le télécharge.
-async function pdfPartager(area, titre){
+async function pdfPartager(area, titre, nbExemplaires){
   const t = (titre || (area.querySelector('h1,h2') || {}).textContent || 'Mon Carnet Fromager').trim();
   const nom = (t.replace(/[^\wÀ-ÿ °–-]+/g,'').replace(/\s+/g,' ').trim().slice(0,60) || 'Rapport') + ' ' + todayISO() + '.pdf';
   let r;
-  try{ r = pdfFaire(area); }catch(e){ window.alert('PDF impossible : ' + e.message); return; }
+  try{ r = (nbExemplaires && nbExemplaires > 1) ? pdfFairePlusieurs(area, nbExemplaires) : pdfFaire(area); }catch(e){ window.alert('PDF impossible : ' + e.message); return; }
   const f = new File([r.blob], nom, { type:'application/pdf' });
   try{
     if(navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f], title:nom }); return; }
@@ -6330,9 +6373,12 @@ async function pdfPartager(area, titre){
 // Petite feuille en bas d'écran, comme sur OviLink : choix entre PDF
 // (recommandé) et impression directe, pour un bouton "Imprimer" donné.
 let PROPOSER_IMPRESSION_ETAT = null;
-function proposerImpression(area, titre, impressionDirecte){
+// Jack 28/12 : exemplairesDefaut (ex. 2 pour la lettre de voiture) ajoute une
+// rangée de boutons "Nombre d'exemplaires" avant de générer le PDF — au lieu
+// de deviner depuis la mise en page HTML (fragile), on demande simplement.
+function proposerImpression(area, titre, impressionDirecte, exemplairesDefaut){
   if(!area) return;
-  PROPOSER_IMPRESSION_ETAT = { area, titre, impressionDirecte: impressionDirecte || (() => window.print()) };
+  PROPOSER_IMPRESSION_ETAT = { area, titre, impressionDirecte: impressionDirecte || (() => window.print()), exemplaires: exemplairesDefaut || null };
   let w = document.getElementById('impressionChoixOverlay');
   if(!w){
     w = document.createElement('div');
@@ -6343,10 +6389,15 @@ function proposerImpression(area, titre, impressionDirecte){
       const btn = ev.target.closest('button');
       if(ev.target === w || (btn && btn.dataset.impx === 'annuler')){ w.style.display = 'none'; return; }
       if(!btn || !PROPOSER_IMPRESSION_ETAT) return;
+      if(btn.dataset.impxex){
+        PROPOSER_IMPRESSION_ETAT.exemplaires = parseInt(btn.dataset.impxex, 10);
+        renderImpressionChoix(w);
+        return;
+      }
       if(btn.dataset.impx === 'pdf'){
         btn.disabled = true;
         btn.textContent = 'Préparation du PDF…';
-        await pdfPartager(PROPOSER_IMPRESSION_ETAT.area, PROPOSER_IMPRESSION_ETAT.titre);
+        await pdfPartager(PROPOSER_IMPRESSION_ETAT.area, PROPOSER_IMPRESSION_ETAT.titre, PROPOSER_IMPRESSION_ETAT.exemplaires);
         w.style.display = 'none';
         return;
       }
@@ -6356,15 +6407,24 @@ function proposerImpression(area, titre, impressionDirecte){
       }
     });
   }
+  renderImpressionChoix(w);
+  w.style.display = 'flex';
+}
+function renderImpressionChoix(w){
+  const { area, titre, exemplaires } = PROPOSER_IMPRESSION_ETAT;
+  const titreAffiche = (titre || (area.querySelector('h1,h2')||{}).textContent || 'Imprimer').toString().trim().replace(/</g,'&lt;');
+  const exRow = exemplaires ? `
+      <div class="hint">Nombre d'exemplaires dans le PDF :</div>
+      <div style="display:flex; gap:8px;">${[1,2,3,4].map(n => `<button type="button" class="${n===exemplaires?'':'ghost'}" data-impxex="${n}" style="flex:1; padding:10px;${n===exemplaires?'':' border:1px solid var(--line);'}">${n}</button>`).join('')}</div>` : '';
   w.innerHTML = `
     <div style="background:var(--white); width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:16px 16px calc(20px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px;">
-      <b style="font-size:1.1rem;">${(titre || (area.querySelector('h1,h2')||{}).textContent || 'Imprimer').toString().trim().replace(/</g,'&lt;')}</b>
+      <b style="font-size:1.1rem;">${titreAffiche}</b>
+      ${exRow}
       <button type="button" data-impx="pdf" style="padding:16px; font-size:1.05rem;">📄 PDF → appli de l'imprimante</button>
       <div class="hint">Le PDF s'ouvre dans le partage : choisis l'appli de l'imprimante (ou enregistre-le).</div>
       <button type="button" class="ghost" data-impx="direct" style="border:1px solid var(--line); padding:12px;">🖨 Impression directe</button>
       <button type="button" class="ghost" data-impx="annuler" style="border:1px solid var(--line); padding:12px;">Annuler</button>
     </div>`;
-  w.style.display = 'flex';
 }
 
 // Imprime UNE zone (BL, lettre de voiture) seule : le reste de l'appli est retiré
@@ -6472,11 +6532,17 @@ function imprimerLV(id, lignesColis){
   const fmtDate = d => d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   const lignesDest = clientAdresseLignes(client).map(l => `<div>${l}</div>`).join('');
   const pointilles = `<div style="border-bottom:1px dotted var(--slate); height:22px; margin-top:6px;"></div>`;
+  // Jack 28/12 : système PDF — un vrai <table> à une ligne plutôt que des
+  // <div style="display:flex"> côte à côte. Visuellement identique à
+  // l'écran et à l'impression directe (tout est repris en style inline),
+  // mais contrairement au flex, un <table> est compris nativement par le
+  // lecteur générique pdfBlocs() : pas besoin d'écrire un moteur de dessin
+  // PDF spécial pour la LV.
   const caseSignature = titre => `
-    <div style="flex:1; min-width:0; border:1px solid var(--ink); border-radius:6px; padding:8px 10px; height:120px;">
+    <td style="width:50%; border:1px solid var(--ink); border-radius:6px; padding:8px 10px; height:120px; vertical-align:top;">
       <div style="font-weight:700; font-size:0.9rem;">${titre}</div>
       <div style="font-size:0.75rem; color:var(--slate);">Tampon, signature</div>
-    </div>`;
+    </td>`;
   const exemplaire = `
     <h2 style="margin-bottom:4px; text-align:center;">Lettre de voiture</h2>
     <div style="font-weight:600; margin-bottom:16px; text-align:center;">Le ${fmtDate(aujourdhui)}</div>
@@ -6500,17 +6566,22 @@ function imprimerLV(id, lignesColis){
     <p style="margin:0 0 4px;">Description du produit : <strong>${(document.getElementById('fermeDescProduit').value.trim() || 'Fromage').replace(/</g,'&lt;')}</strong></p>
     <p style="margin:0 0 4px;">Date de livraison prévue : <strong>${fmtDate(livraison)}</strong></p>
 
-    <div style="display:flex; gap:12px; margin-top:28px; page-break-inside:avoid;">
-      ${caseSignature('Expéditeur')}
-      ${caseSignature('Transporteur')}
-    </div>
+    <table style="width:100%; margin-top:28px; border-collapse:separate; border-spacing:12px 0; box-shadow:none; background:none; page-break-inside:avoid;">
+      <tbody><tr>${caseSignature('Expéditeur')}${caseSignature('Transporteur')}</tr></tbody>
+    </table>
   `;
   // Deux exemplaires identiques, un par partie (expéditeur / transporteur), chacun
   // sur sa page. Le reste de l'appli est retiré le temps de l'impression : sinon
   // il occupe de la place, invisible, et le navigateur sort des pages blanches.
+  // — Utilisé pour l'impression directe (window.print() a besoin du HTML dupliqué).
   const area = document.getElementById('lvPrintArea');
   area.innerHTML = `<div>${exemplaire}</div><div style="page-break-before:always;">${exemplaire}</div>`;
-  imprimerZoneIsolee(area);
+  // Jack 28/12 : pour le PDF, un seul exemplaire ici — pdfFairePlusieurs()
+  // répète les pages déjà calculées, le nombre choisi dans la feuille
+  // (par défaut 2, modifiable). Ne pas lui donner le contenu déjà dupliqué.
+  const pdfSource = document.getElementById('lvPdfSource');
+  pdfSource.innerHTML = exemplaire;
+  proposerImpression(pdfSource, 'Lettre de voiture', () => imprimerZoneIsolee(area), 2);
 }
 
 
