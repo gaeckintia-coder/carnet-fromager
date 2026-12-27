@@ -3422,6 +3422,10 @@ function renderPilesPage(){
       const total = rangees.reduce((s,r) => s + r.reduce((s2,seg) => s2+seg.quantite, 0), 0);
       const capacite = pile.hauteurCible * PILE_RANGEE_CAPACITE;
       if(pile.id === pileDetailOuverte) detailAEncoreUnePile = true;
+      // Tous les lots qui sont passés par cette pile (toujours tout
+      // l'historique, voir calculerEtatPiles — rien n'est retiré à la vente
+      // dans cette v1), pour le bouton "fiche complète de la pile".
+      const lotsPile = [...new Set(rangees.flatMap(r => r.map(seg => seg.lot).filter(Boolean)))];
       return `
       <div style="border:1px solid var(--line); border-radius:8px; margin-bottom:8px; overflow:hidden;">
         <div class="pile-row-toggle" data-pile="${pile.id}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; cursor:pointer; background:${pile.fermee ? 'var(--line)' : 'transparent'};">
@@ -3433,10 +3437,16 @@ function renderPilesPage(){
           ${rangees.length === 0 ? '<div class="hint">Pile vide pour le moment.</div>' : rangees.map((rangeeSegments, ri) => `
             <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--line);">
               <span>Rangée ${ri+1}${ri === rangees.length-1 && rangees.length < pile.hauteurCible ? ' (en cours)' : ''}</span>
-              <span>${rangeeSegments.map(s => `${s.quantite} × ${s.lot || '(sans lot)'}`).join(' + ')}</span>
+              <span>${rangeeSegments.map(s => s.lot
+                ? `${s.quantite} × <button type="button" class="ghost pile-lot-link" data-lot="${s.lot}" style="padding:1px 7px; font-size:0.85rem;">${s.lot}</button>`
+                : `${s.quantite} × (sans lot)`
+              ).join(' + ')}</span>
             </div>
           `).join('')}
-          ${!pile.fermee ? `<button type="button" class="ghost pile-fermer-btn" data-pile="${pile.id}" style="margin-top:10px;">Fermer cette pile à sa hauteur actuelle</button>` : ''}
+          <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
+            ${!pile.fermee ? `<button type="button" class="ghost pile-fermer-btn" data-pile="${pile.id}">Fermer cette pile à sa hauteur actuelle</button>` : ''}
+            ${lotsPile.length > 0 ? `<button type="button" class="ghost pile-fiche-btn" data-lots="${lotsPile.join(',')}">Voir / imprimer la fiche complète de cette pile</button>` : ''}
+          </div>
         </div>
         ` : ''}
       </div>`;
@@ -3464,6 +3474,32 @@ function renderPilesPage(){
       fermerPile(btn.dataset.pile);
     });
   });
+  // Jack 27/12/2026 : comme sur OviLink, un numéro de lot cliquable ouvre sa
+  // fiche complète (fabrication, où il est aujourd'hui, qui l'a reçu) — on
+  // réutilise telle quelle la recherche de Traçabilité, qui fait déjà tout
+  // ça et sait déjà imprimer.
+  listHolder.querySelectorAll('.pile-lot-link').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ouvrirTracePourLots([btn.dataset.lot]);
+    });
+  });
+  listHolder.querySelectorAll('.pile-fiche-btn').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ouvrirTracePourLots(btn.dataset.lots.split(','));
+    });
+  });
+}
+
+// Ouvre l'onglet Traçabilité avec un ou plusieurs lots déjà saisis dans la
+// recherche (elle accepte plusieurs lots séparés par espace/virgule) — sert
+// de "fiche" pour un lot (depuis un numéro de lot) ou pour toute une pile
+// (depuis "Voir / imprimer la fiche complète de cette pile").
+function ouvrirTracePourLots(lots){
+  openConsultationSub('tracabilite');
+  document.getElementById('lotSearchInput').value = lots.join(' ');
+  renderLotTrace();
 }
 
 document.getElementById('tabProduction').addEventListener('click', () => switchTab('production'));
