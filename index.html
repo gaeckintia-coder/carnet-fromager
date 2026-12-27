@@ -5473,41 +5473,53 @@ function entreeQuantitePileSuivie(e, lieuKey){
   }, 0);
 }
 
-// Quantité d'un lot partie vers un autre lieu par mouvement, toutes dates
-// confondues (peu importe son lieu de départ).
-function quantiteMouvementeeDuLot(lot){
-  if(!lot) return 0;
-  return mouvements.filter(m => m.lot === lot).reduce((s,m) => s + (parseFloat(m.quantite) || 0), 0);
-}
-
-// La liste ordonnée des arrivées dans un lieu donné pour une catégorie
-// suivie — chaque arrivée est soit une fabrication affectée directement à ce
-// lieu dès la saisie (diminuée de ce qui en est ensuite reparti par
-// mouvement), triée par date de fabrication, soit un mouvement reçu en
-// provenance d'un autre lieu, trié par date de mouvement (c'est la date
-// d'arrivée physique qui compte pour l'ordre de remplissage, pas la date de
-// fabrication d'origine).
+// La liste des lots actuellement présents (net) dans un lieu donné pour une
+// catégorie suivie, avec une date de référence pour l'ordre de remplissage.
+//
+// Jack 27/12/2026 : un lot peut faire plusieurs allers-retours entre lieux
+// (ex. cave d'affinage → sous-vide en mars/avril, puis retour en cave
+// d'affinage en septembre quand la cave se libère). Ce calcul doit donc
+// gérer N mouvements successifs pour un même lot, pas seulement un aller
+// simple : pour chaque lieu, on part de la quantité éventuellement affectée
+// directement à la fabrication, on ajoute tout ce qui y est arrivé par
+// mouvement, et on retire tout ce qui en est reparti par mouvement — quel
+// que soit le nombre d'allers-retours. La date retenue pour le tri dans la
+// pile est celle de la dernière arrivée dans CE lieu (fabrication ou
+// mouvement), pour qu'un retour de sous-vide en septembre se place bien à
+// sa date de retour, continuant la série de piles en cours à ce moment-là,
+// plutôt qu'à sa date de fabrication d'origine.
 function candidatsPilePour(lieuKey, categoryKey){
   const lk = lieuKey || '';
-  const depuisFabrication = entries
-    .filter(e => e.categoryKey === categoryKey)
-    .map(e => {
-      const qte = entreeQuantitePileSuivie(e, lk);
-      const partie = qte > 0 ? quantiteMouvementeeDuLot(e.lot) : 0;
-      return { lot: e.lot, quantite: Math.max(0, qte - partie), date: e.date };
-    })
-    .filter(c => c.quantite > 0);
-  const depuisMouvement = mouvements
+  const parLot = {}; // lot -> { quantite, date }
+
+  entries.filter(e => e.categoryKey === categoryKey).forEach(e => {
+    const qte = entreeQuantitePileSuivie(e, lk);
+    if(qte > 0) parLot[e.lot] = { quantite: qte, date: e.date };
+  });
+
+  mouvements
     .filter(m => m.lieuArrivee === lk)
-    .map(m => {
+    .sort((a,b) => (a.date || '').localeCompare(b.date || ''))
+    .forEach(m => {
       const e = entries.find(x => x.lot === m.lot);
-      if(!e || e.categoryKey !== categoryKey) return null;
+      if(!e || e.categoryKey !== categoryKey) return;
       const qte = parseFloat(m.quantite) || 0;
-      if(qte <= 0) return null;
-      return { lot: m.lot, quantite: qte, date: m.date };
-    })
-    .filter(Boolean);
-  return [...depuisFabrication, ...depuisMouvement]
+      if(qte <= 0) return;
+      const existant = parLot[m.lot];
+      parLot[m.lot] = { quantite: (existant ? existant.quantite : 0) + qte, date: m.date };
+    });
+
+  mouvements
+    .filter(m => m.lieuDepart === lk)
+    .forEach(m => {
+      const existant = parLot[m.lot];
+      if(!existant) return;
+      existant.quantite = Math.max(0, existant.quantite - (parseFloat(m.quantite) || 0));
+    });
+
+  return Object.keys(parLot)
+    .map(lot => ({ lot, quantite: parLot[lot].quantite, date: parLot[lot].date }))
+    .filter(c => c.quantite > 0)
     .sort((a,b) => (a.date || '').localeCompare(b.date || '') || (a.lot || '').localeCompare(b.lot || ''));
 }
 
