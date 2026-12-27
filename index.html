@@ -3459,6 +3459,13 @@ function renderPilesPage(){
             ${!pile.fermee ? `<button type="button" class="ghost pile-fermer-btn" data-pile="${pile.id}">Fermer cette pile à sa hauteur actuelle</button>` : ''}
             ${lotsPile.length > 0 ? `<button type="button" class="ghost pile-fiche-btn" data-lots="${lotsPile.join(',')}">Voir / imprimer la fiche complète de cette pile</button>` : ''}
           </div>
+          ${rangees.length > 0 && autresLieuxOptionsHtml(lieu) ? `
+          <div style="margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <span class="hint">Déplacer cette pile entière vers :</span>
+            <select class="pile-deplacer-select" data-pile="${pile.id}" style="flex:1; min-width:140px;">${autresLieuxOptionsHtml(lieu)}</select>
+            <button type="button" class="ghost pile-deplacer-btn" data-pile="${pile.id}">Déplacer</button>
+          </div>
+          ` : ''}
         </div>
         ` : ''}
       </div>`;
@@ -3484,6 +3491,13 @@ function renderPilesPage(){
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       fermerPile(btn.dataset.pile);
+    });
+  });
+  listHolder.querySelectorAll('.pile-deplacer-btn').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const select = listHolder.querySelector(`.pile-deplacer-select[data-pile="${btn.dataset.pile}"]`);
+      descendrePile(btn.dataset.pile, select ? select.value : '');
     });
   });
   // Jack 27/12/2026 : comme sur OviLink, un numéro de lot cliquable ouvre sa
@@ -3801,6 +3815,17 @@ function lieuOptionsHtml(includeSaloir){
   const opts = [];
   if(includeSaloir) opts.push(`<option value="">Saloir de Base</option>`);
   LIEUX.forEach(l => opts.push(`<option value="${l.key}">${l.nom}</option>`));
+  return opts.join('');
+}
+
+// Jack 28/12 : options de lieu pour "Déplacer cette pile" — tous les lieux
+// SAUF celui où la pile se trouve déjà (pas de sens à la "déplacer" vers
+// son propre lieu actuel). Retourne '' si aucun autre lieu n'existe (une
+// seule cave enregistrée) : le bloc de déplacement ne s'affiche alors pas.
+function autresLieuxOptionsHtml(lieuActuel){
+  const opts = [];
+  if((lieuActuel || '') !== '') opts.push(`<option value="">Saloir de Base</option>`);
+  LIEUX.forEach(l => { if(l.key !== lieuActuel) opts.push(`<option value="${l.key}">${l.nom}</option>`); });
   return opts.join('');
 }
 
@@ -5558,9 +5583,16 @@ function calculerEtatPiles(lieuKey, categoryKey){
     if(!pile){
       const derniere = pilesSerie[pilesSerie.length - 1];
       const hauteur = derniere ? derniere.hauteurCible : (cat.hauteurPile || 10);
+      // Jack 28/12 : numérotation partagée par CATÉGORIE entre toutes les
+      // caves (pas un compteur propre à chaque lieu) — une pile constituée
+      // sous vide garde son numéro quand elle redescend en cave d'affinage
+      // (voir descendrePile ci-dessous, qui change juste pile.lieu), donc le
+      // numéro suivant doit tenir compte de TOUTES les piles de la
+      // catégorie, pas seulement de celles déjà vues dans ce lieu-ci.
+      const numeroMax = PILES.filter(p => p.categoryKey === categoryKey).reduce((m,p) => Math.max(m, p.numero || 0), 0);
       pile = {
         id: 'pile_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
-        lieu: lk, categoryKey, numero: pilesSerie.length + 1,
+        lieu: lk, categoryKey, numero: numeroMax + 1,
         hauteurCible: hauteur, fermee: false
       };
       pilesSerie.push(pile);
@@ -5573,7 +5605,15 @@ function calculerEtatPiles(lieuKey, categoryKey){
     placeDansRangee = 0;
   }
 
-  ouvrirPileSuivante();
+  // Jack 28/12 : avec la numérotation désormais globale par catégorie (et
+  // non plus propre à chaque lieu), ouvrir une pile vide "pour l'affichage"
+  // quand il n'y a ni pile existante ni candidat ici consommerait un numéro
+  // pour rien — ça arrive typiquement après le départ complet d'une pile
+  // déplacée (voir descendrePile) : le lieu d'origine reste listé (il garde
+  // son historique de fabrication) mais n'a plus rien dedans. On n'ouvre
+  // donc la première pile que s'il y a vraiment quelque chose à y mettre,
+  // ou qu'une pile y existe déjà.
+  if(pilesSerie.length > 0 || candidats.length > 0) ouvrirPileSuivante();
 
   candidats.forEach(c => {
     let reste = c.quantite;
@@ -5637,6 +5677,137 @@ function fermerPile(pileId){
   if(etatPile) pile.hauteurCible = Math.max(1, etatPile.rangees.length);
   pile.fermee = true;
   savePiles();
+  renderPilesPage();
+}
+
+// ============================================================================
+// Jack 28/12/2026 : déplacer une pile entière (ex. cave sous vide → cave
+// d'affinage) en UN seul geste, plutôt que de ressaisir chaque lot à la
+// main. La pile garde son numéro (numérotation globale par catégorie, voir
+// ouvrirPileSuivante ci-dessus) : il suffit de changer pile.lieu, les
+// fonctions d'affichage existantes (listeSeriesPiles, calculerEtatPiles) la
+// retrouvent ensuite toutes seules dans sa nouvelle cave. Jack a confirmé
+// qu'une pile déplacée est "un colis figé" : son contenu ne change plus —
+// on la ferme donc automatiquement à l'arrivée (comme fermerPile), pour
+// qu'une fabrication ultérieure dans la cave de destination n'aille pas se
+// mélanger dedans.
+// ============================================================================
+
+// Quantité nette d'un lot, par TYPE (moule) précis, dans un lieu donné —
+// comme candidatsPilePour/entreeQuantitePileSuivie, mais sans fusionner les
+// types entre eux : nécessaire ici car un mouvement exige un type précis
+// (contrairement au registre des piles, qui ne retient que lot+quantité).
+function netQuantiteParType(lot, lieuKey){
+  const lk = lieuKey || '';
+  const e = entries.find(x => x.lot === lot);
+  const parType = {};
+  if(!e) return parType;
+  (e.fromages || []).forEach(l => {
+    if((l.lieu || '') !== lk) return;
+    parType[l.type] = (parType[l.type] || 0) + (parseFloat(l.quantite) || 0);
+  });
+  mouvements.filter(m => m.lot === lot && m.lieuArrivee === lk).forEach(m => {
+    parType[m.type] = (parType[m.type] || 0) + (parseFloat(m.quantite) || 0);
+  });
+  mouvements.filter(m => m.lot === lot && m.lieuDepart === lk).forEach(m => {
+    parType[m.type] = (parType[m.type] || 0) - (parseFloat(m.quantite) || 0);
+  });
+  return parType;
+}
+
+// Répartit la quantité d'un lot RÉELLEMENT présente dans UNE pile donnée
+// (quantiteDansPile peut être inférieure à la quantité totale du lot au
+// lieu, si ce lot est à cheval sur deux piles) entre les types suivis de la
+// catégorie, au prorata de ce qui est net à ce lieu. Conserve exactement le
+// total (le dernier type reçoit le reliquat, pour éviter les écarts
+// d'arrondi), de façon à ne jamais faire disparaître ni inventer de fromage.
+function repartirQuantiteParType(lot, lieuKey, categoryKey, quantiteDansPile){
+  const cat = findCategory(categoryKey);
+  if(!cat || quantiteDansPile <= 0) return [];
+  const net = netQuantiteParType(lot, lieuKey);
+  const typesSuivis = Object.keys(net).filter(t => {
+    const mi = (cat.moules || []).findIndex((poids, i) => categoryMouleLabel(cat, poids, i) === t);
+    return mi !== -1 && cat.suiviPiles[mi] && net[t] > 0;
+  });
+  const totalSuivi = typesSuivis.reduce((s,t) => s + net[t], 0);
+  if(totalSuivi <= 0) return [];
+  const facteur = Math.min(1, quantiteDansPile / totalSuivi);
+  let reste = quantiteDansPile;
+  const res = [];
+  typesSuivis.forEach((t, i) => {
+    const dernier = i === typesSuivis.length - 1;
+    const part = dernier ? reste : Math.round(net[t] * facteur * 100) / 100;
+    res.push({ type: t, quantite: part });
+    reste -= part;
+  });
+  return res.filter(r => r.quantite > 0);
+}
+
+async function descendrePile(pileId, lieuDestination){
+  const pile = PILES.find(p => p.id === pileId);
+  if(!pile) return;
+  if((pile.lieu || '') === (lieuDestination || '')){
+    window.alert('Cette pile est déjà dans ce lieu.');
+    return;
+  }
+  const etats = calculerEtatPiles(pile.lieu, pile.categoryKey);
+  const etatPile = etats.find(et => et.pile.id === pileId);
+  if(!etatPile || etatPile.rangees.length === 0){
+    window.alert('Cette pile est vide, rien à déplacer.');
+    return;
+  }
+  const destNom = lieuDestination ? lieuNom(lieuDestination) : 'Saloir de Base';
+  if(!window.confirm(`Déplacer la pile ${pile.numero} (${etatPile.rangees.reduce((s,r)=>s+r.reduce((s2,seg)=>s2+seg.quantite,0),0)} fromages) vers ${destNom} ?\n\nElle sera fermée à son contenu actuel : plus aucun fromage ne s'y ajoutera après ce déplacement.`)) return;
+
+  // Jack 28/12 : si une pile est encore ouverte (avec de la place) à
+  // destination, on la ferme d'abord à sa hauteur actuelle. Sinon, le
+  // remplissage générique (purement chronologique, voir calculerEtatPiles)
+  // comblerait sa place restante avec une partie du contenu de la pile
+  // qu'on déplace — au lieu de lui laisser sa propre place neuve, comme
+  // pour n'importe quelle pile physiquement distincte.
+  const etatsDestAvant = calculerEtatPiles(lieuDestination, pile.categoryKey);
+  const derniereDest = etatsDestAvant[etatsDestAvant.length - 1];
+  if(derniereDest && !derniereDest.pile.fermee){
+    const capaciteDerniere = derniereDest.pile.hauteurCible * PILE_RANGEE_CAPACITE;
+    const rempliDerniere = derniereDest.rangees.reduce((s,r) => s + r.reduce((s2,seg) => s2+seg.quantite, 0), 0);
+    if(rempliDerniere < capaciteDerniere) derniereDest.pile.hauteurCible = Math.max(1, derniereDest.rangees.length);
+    derniereDest.pile.fermee = true;
+  }
+
+  // Quantité totale de la pile, par lot (un même lot peut apparaître dans
+  // plusieurs rangées de cette pile).
+  const parLotDansPile = {};
+  etatPile.rangees.forEach(r => r.forEach(seg => {
+    if(!seg.lot) return;
+    parLotDansPile[seg.lot] = (parLotDansPile[seg.lot] || 0) + seg.quantite;
+  }));
+
+  const date = todayISO();
+  let auMoinsUnMouvement = false;
+  Object.keys(parLotDansPile).forEach(lot => {
+    const parties = repartirQuantiteParType(lot, pile.lieu, pile.categoryKey, parLotDansPile[lot]);
+    parties.forEach(({type, quantite}) => {
+      mouvements.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+        date, type, quantite, lot,
+        lieuDepart: pile.lieu, lieuArrivee: lieuDestination
+      });
+      auMoinsUnMouvement = true;
+    });
+  });
+  if(!auMoinsUnMouvement){
+    window.alert("Le contenu de cette pile n'a pas pu être retrouvé par type de moule (réglages de catégorie modifiés depuis ?). Rien n'a été déplacé — vérifiez les réglages de la catégorie avant de réessayer.");
+    return;
+  }
+  await saveMouvements();
+
+  pile.lieu = lieuDestination;
+  if(!pile.fermee) pile.hauteurCible = Math.max(1, etatPile.rangees.length);
+  pile.fermee = true;
+  savePiles();
+
+  populateMouvementSelects();
+  renderMouvements();
   renderPilesPage();
 }
 
