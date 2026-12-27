@@ -581,6 +581,11 @@
       <div style="font-weight:700; color:var(--white); font-size:0.95rem;">Traçabilité</div>
       <div style="margin-top:2px; font-size:0.72rem; color:rgba(255,255,255,0.85);">Recherche par lot, calendrier de production</div>
     </div>
+    <div class="consult-menu-btn" data-key="piles" style="text-align:center; cursor:pointer; padding:14px 8px; background:var(--slate); border-radius:var(--radius); box-shadow:var(--shadow-sm); position:relative; margin-bottom:10px;">
+      <span style="position:absolute; top:8px; right:10px; font-size:0.85rem; color:rgba(255,255,255,0.75);">▸</span>
+      <div style="font-weight:700; color:var(--white); font-size:0.95rem;">Piles</div>
+      <div style="margin-top:2px; font-size:0.72rem; color:rgba(255,255,255,0.85);">Registre des piles d'affinage : lots et quantités par rangée</div>
+    </div>
     <div class="consult-menu-btn" data-key="rapport" style="text-align:center; cursor:pointer; padding:14px 8px; background:var(--slate); border-radius:var(--radius); box-shadow:var(--shadow-sm); position:relative;">
       <span style="position:absolute; top:8px; right:10px; font-size:0.85rem; color:rgba(255,255,255,0.75);">▸</span>
       <div id="rapportMenuTitre" style="font-weight:700; color:var(--white); font-size:0.95rem;">Rapport annuel</div>
@@ -1360,6 +1365,16 @@
     <div id="prodCalendarHolder"></div>
   </div>
 
+  <div id="pilesPage" style="display:none;">
+    <button type="button" class="consult-back-btn retour-btn" style="background:var(--rust); margin-bottom:18px;">← Retour</button>
+    <div class="section-title">
+      <h2>Registre des piles d'affinage</h2>
+    </div>
+    <p class="hint" style="margin-bottom:14px; display:block;">Cliquez une pile pour voir le détail de ses rangées, du bas (1) vers le haut, avec les numéros de lot et le nombre de fromages.</p>
+    <div id="pilesListHolder"></div>
+    <div id="pilesDetailHolder"></div>
+  </div>
+
 </div>
 
 <script>
@@ -1739,6 +1754,9 @@ function applyCategoriesChange(){
     if(typeof renderStockInitialEditor === 'function') renderStockInitialEditor();
     if(document.getElementById('stockPage') && document.getElementById('stockPage').style.display !== 'none'){
       renderStockPage();
+    }
+    if(document.getElementById('pilesPage') && document.getElementById('pilesPage').style.display !== 'none'){
+      renderPilesPage();
     }
   }catch(e){
     // Les fromages sont déjà enregistrés et l'éditeur déjà rafraîchi ci-dessus —
@@ -2756,6 +2774,9 @@ function render(){
   if(document.getElementById('stockPage') && document.getElementById('stockPage').style.display !== 'none'){
     renderStockPage();
   }
+  if(document.getElementById('pilesPage') && document.getElementById('pilesPage').style.display !== 'none'){
+    renderPilesPage();
+  }
 }
 
 async function deleteEntry(id){
@@ -2977,7 +2998,7 @@ function switchTab(tab){
   updateRapportMenuLabel();
   const topPages = { production: 'productionPage', mouvementsGroup: 'ventesPage', reglages: 'reglagesPage' };
   const topTabs = { production: 'tabProduction', mouvementsGroup: 'tabMouvementsGroup', reglages: 'tabReglages' };
-  const consultationSubs = { consultation: 'consultationPage', consultationVentes: 'consultationVentesPage', destinataires: 'destinatairesPage', previsionnel: 'previsionnelPage', rapport: 'rapportPage', stock: 'stockPage', tracabilite: 'tracabilitePage' };
+  const consultationSubs = { consultation: 'consultationPage', consultationVentes: 'consultationVentesPage', destinataires: 'destinatairesPage', previsionnel: 'previsionnelPage', rapport: 'rapportPage', stock: 'stockPage', tracabilite: 'tracabilitePage', piles: 'pilesPage' };
   const isConsultation = tab === 'consultationGroup' || Object.prototype.hasOwnProperty.call(consultationSubs, tab);
 
   Object.keys(topPages).forEach(key => {
@@ -2998,6 +3019,7 @@ function switchTab(tab){
     if(subKey === 'stock') renderStockPage();
     if(subKey === 'previsionnel') renderPrevisionnel();
     if(subKey === 'rapport') renderRapport();
+    if(subKey === 'piles') renderPilesPage();
   }
 
   if(tab === 'mouvementsGroup'){
@@ -3017,7 +3039,7 @@ function switchTab(tab){
 // un bouton "← Retour" en haut pour revenir au menu. Même mécanisme que
 // partout ailleurs dans l'appli, pour qu'on ne voie jamais qu'une seule chose
 // à la fois.
-const CONSULTATION_SUB_PAGES = { consultation: 'consultationPage', consultationVentes: 'consultationVentesPage', destinataires: 'destinatairesPage', previsionnel: 'previsionnelPage', rapport: 'rapportPage', stock: 'stockPage', tracabilite: 'tracabilitePage' };
+const CONSULTATION_SUB_PAGES = { consultation: 'consultationPage', consultationVentes: 'consultationVentesPage', destinataires: 'destinatairesPage', previsionnel: 'previsionnelPage', rapport: 'rapportPage', stock: 'stockPage', tracabilite: 'tracabilitePage', piles: 'pilesPage' };
 
 function openConsultationSub(key){
   switchTab(key);
@@ -3374,6 +3396,74 @@ function renderStockPage(){
   populateStockValoDateSelect();
   renderStockValorisation();
   renderStockPrixEditor();
+}
+
+// Jack 27/12/2026 : registre des piles d'affinage (voir le bloc "SUIVI DES
+// PILES D'AFFINAGE" plus haut pour le calcul). Écran en lecture seule, sauf
+// l'action "Fermer cette pile".
+let pileDetailOuverte = null; // id de la pile actuellement dépliée, ou null
+
+function renderPilesPage(){
+  const listHolder = document.getElementById('pilesListHolder');
+  const detailHolder = document.getElementById('pilesDetailHolder');
+  if(!listHolder) return;
+  const series = listeSeriesPiles();
+  if(series.length === 0){
+    listHolder.innerHTML = `<div class="empty">Aucun fromage n'a le suivi des piles activé pour le moment — réglez-le dans Réglages → un fromage → tableau des moules, colonne "Piles".</div>`;
+    detailHolder.innerHTML = '';
+    return;
+  }
+  let detailAEncoreUnePile = false;
+  const blocs = series.map(({lieu, categoryKey}) => {
+    const cat = findCategory(categoryKey);
+    const etats = calculerEtatPiles(lieu, categoryKey);
+    const titreLieu = lieu ? lieuNom(lieu) : 'Saloir de Base';
+    const lignes = etats.map(({pile, rangees}) => {
+      const total = rangees.reduce((s,r) => s + r.reduce((s2,seg) => s2+seg.quantite, 0), 0);
+      const capacite = pile.hauteurCible * PILE_RANGEE_CAPACITE;
+      if(pile.id === pileDetailOuverte) detailAEncoreUnePile = true;
+      return `
+      <div style="border:1px solid var(--line); border-radius:8px; margin-bottom:8px; overflow:hidden;">
+        <div class="pile-row-toggle" data-pile="${pile.id}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; cursor:pointer; background:${pile.fermee ? 'var(--line)' : 'transparent'};">
+          <span><b>Pile ${pile.numero}</b> <span class="hint">(${rangees.length}/${pile.hauteurCible} rangées, ${total}/${capacite} fromages)${pile.fermee ? ' — fermée' : ''}</span></span>
+          <span class="hint">${pileDetailOuverte === pile.id ? '▾' : '▸'}</span>
+        </div>
+        ${pileDetailOuverte === pile.id ? `
+        <div style="padding:10px 12px; border-top:1px solid var(--line);">
+          ${rangees.length === 0 ? '<div class="hint">Pile vide pour le moment.</div>' : rangees.map((rangeeSegments, ri) => `
+            <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--line);">
+              <span>Rangée ${ri+1}${ri === rangees.length-1 && rangees.length < pile.hauteurCible ? ' (en cours)' : ''}</span>
+              <span>${rangeeSegments.map(s => `${s.quantite} × ${s.lot || '(sans lot)'}`).join(' + ')}</span>
+            </div>
+          `).join('')}
+          ${!pile.fermee ? `<button type="button" class="ghost pile-fermer-btn" data-pile="${pile.id}" style="margin-top:10px;">Fermer cette pile à sa hauteur actuelle</button>` : ''}
+        </div>
+        ` : ''}
+      </div>`;
+    }).join('');
+    return `
+      <div class="section-title" style="margin-top:20px;">
+        <h3 style="margin:0;">${cat ? cat.label : categoryKey} — ${titreLieu}</h3>
+      </div>
+      ${lignes || '<div class="empty">Aucune pile pour le moment.</div>'}
+    `;
+  }).join('');
+  listHolder.innerHTML = blocs;
+  if(!detailAEncoreUnePile) pileDetailOuverte = null;
+  detailHolder.innerHTML = '';
+  listHolder.querySelectorAll('.pile-row-toggle').forEach(row => {
+    row.addEventListener('click', () => {
+      const id = row.dataset.pile;
+      pileDetailOuverte = (pileDetailOuverte === id) ? null : id;
+      renderPilesPage();
+    });
+  });
+  listHolder.querySelectorAll('.pile-fermer-btn').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      fermerPile(btn.dataset.pile);
+    });
+  });
 }
 
 document.getElementById('tabProduction').addEventListener('click', () => switchTab('production'));
@@ -3748,6 +3838,9 @@ function deleteMouvement(id){
   mouvements = mouvements.filter(x => x.id !== id);
   saveMouvements();
   renderMouvements();
+  if(document.getElementById('pilesPage') && document.getElementById('pilesPage').style.display !== 'none'){
+    renderPilesPage();
+  }
 }
 
 document.getElementById('mouvementForm').addEventListener('submit', async (ev) => {
@@ -3792,6 +3885,9 @@ document.getElementById('mouvementForm').addEventListener('submit', async (ev) =
   populateMouvementSelects();
   closeMouvementForm();
   renderMouvements();
+  if(document.getElementById('pilesPage') && document.getElementById('pilesPage').style.display !== 'none'){
+    renderPilesPage();
+  }
 });
 
 document.getElementById('mvtCancelEditBtn').addEventListener('click', () => {
@@ -5275,6 +5371,213 @@ function lieuNom(key){
   if(!key) return 'Saloir de Base';
   const l = LIEUX.find(x => x.key === key);
   return l ? l.nom : 'Lieu supprimé';
+}
+
+// ============================================================================
+// Jack 27/12/2026 : SUIVI DES PILES D'AFFINAGE — bloc isolé exprès (voir le
+// registre "Consultation → Piles"). Rien ici ne modifie le fonctionnement
+// existant : ce module ne fait que LIRE entries/mouvements/CATEGORIES et
+// stocker, par pile, seulement sa hauteur cible et si elle est fermée
+// manuellement. Tout le contenu (quel lot, dans quelle rangée) est recalculé
+// à chaque affichage à partir de l'historique, exactement comme
+// buildMonthlyTotals() ou campaignRemainingStock() le font déjà ailleurs.
+//
+// Portée v1 (accord explicite de Jack le 27/12/2026, à ne pas dépasser sans
+// lui redemander) : un registre EN LECTURE SEULE montrant, pile par pile,
+// les rangées du bas vers le haut avec leurs numéros de lot et quantités.
+// PAS dans cette version : étiquettes imprimées, QR codes, suggestion
+// automatique du lot à une sortie, case "déclassé" — tout ça a été déjà
+// réfléchi avec Jack et reste à faire plus tard, en commit séparé.
+//
+// Hypothèse posée faute de mieux (à confirmer avec Jack s'il la corrige) :
+// le "suivi des piles" se règle par MOULE (certains moules d'une même
+// catégorie peuvent ne pas être rangés en pile, ex. un petit format),
+// jamais par catégorie entière.
+// ============================================================================
+
+const PILES_KEY = 'brebis:piles';
+let PILES = [];
+try{
+  const rawPiles = localStorage.getItem(PILES_KEY);
+  if(rawPiles !== null){
+    const parsed = JSON.parse(rawPiles);
+    if(Array.isArray(parsed)) PILES = parsed;
+  }
+}catch(e){
+  // Ignore — liste vide par défaut.
+}
+
+function savePiles(){
+  try{ localStorage.setItem(PILES_KEY, JSON.stringify(PILES)); }catch(e){}
+}
+
+const PILE_RANGEE_CAPACITE = 6;
+
+function categorieSuiviPilesActif(categoryKey){
+  const cat = findCategory(categoryKey);
+  return !!(cat && cat.suiviPiles && cat.suiviPiles.some(Boolean));
+}
+
+// Quantité d'une fabrication, pour un lieu donné, qui relève d'un moule
+// suivi en pile pour sa catégorie (une fabrication peut mélanger un moule
+// suivi et un moule non suivi dans le même lot — on ne compte que ce qui est
+// suivi — et chaque ligne de moule peut déjà avoir son propre lieu choisi
+// dès la fabrication, voir readFromageLines/l.lieu, sans attendre un
+// Mouvement : c'est ce lieu-là, et pas forcément le Saloir de Base, qui sert
+// ici de point de départ).
+function entreeQuantitePileSuivie(e, lieuKey){
+  const cat = findCategory(e.categoryKey);
+  if(!cat || !cat.suiviPiles) return 0;
+  const lk = lieuKey || '';
+  return (e.fromages || []).reduce((s, l) => {
+    if((l.lieu || '') !== lk) return s;
+    const mi = (cat.moules || []).findIndex((poids, i) => categoryMouleLabel(cat, poids, i) === l.type);
+    if(mi === -1 || !cat.suiviPiles[mi]) return s;
+    return s + (parseFloat(l.quantite) || 0);
+  }, 0);
+}
+
+// Quantité d'un lot partie vers un autre lieu par mouvement, toutes dates
+// confondues (peu importe son lieu de départ).
+function quantiteMouvementeeDuLot(lot){
+  if(!lot) return 0;
+  return mouvements.filter(m => m.lot === lot).reduce((s,m) => s + (parseFloat(m.quantite) || 0), 0);
+}
+
+// La liste ordonnée des arrivées dans un lieu donné pour une catégorie
+// suivie — chaque arrivée est soit une fabrication affectée directement à ce
+// lieu dès la saisie (diminuée de ce qui en est ensuite reparti par
+// mouvement), triée par date de fabrication, soit un mouvement reçu en
+// provenance d'un autre lieu, trié par date de mouvement (c'est la date
+// d'arrivée physique qui compte pour l'ordre de remplissage, pas la date de
+// fabrication d'origine).
+function candidatsPilePour(lieuKey, categoryKey){
+  const lk = lieuKey || '';
+  const depuisFabrication = entries
+    .filter(e => e.categoryKey === categoryKey)
+    .map(e => {
+      const qte = entreeQuantitePileSuivie(e, lk);
+      const partie = qte > 0 ? quantiteMouvementeeDuLot(e.lot) : 0;
+      return { lot: e.lot, quantite: Math.max(0, qte - partie), date: e.date };
+    })
+    .filter(c => c.quantite > 0);
+  const depuisMouvement = mouvements
+    .filter(m => m.lieuArrivee === lk)
+    .map(m => {
+      const e = entries.find(x => x.lot === m.lot);
+      if(!e || e.categoryKey !== categoryKey) return null;
+      const qte = parseFloat(m.quantite) || 0;
+      if(qte <= 0) return null;
+      return { lot: m.lot, quantite: qte, date: m.date };
+    })
+    .filter(Boolean);
+  return [...depuisFabrication, ...depuisMouvement]
+    .sort((a,b) => (a.date || '').localeCompare(b.date || '') || (a.lot || '').localeCompare(b.lot || ''));
+}
+
+// Calcule (et persiste les piles auto-créées, sans jamais réécrire leur
+// contenu — seules numero/hauteurCible/fermee sont des données propres à la
+// pile) l'état de remplissage d'une série pile lieu+catégorie. Retourne
+// [{ pile, rangees: [[{lot,quantite},...], ...] }, ...], rangées[0] = bas.
+function calculerEtatPiles(lieuKey, categoryKey){
+  const lk = lieuKey || '';
+  const cat = findCategory(categoryKey);
+  if(!cat) return [];
+  const candidats = candidatsPilePour(lk, categoryKey);
+  const pilesSerie = PILES.filter(p => (p.lieu||'') === lk && p.categoryKey === categoryKey).sort((a,b) => a.numero - b.numero);
+  const etats = [];
+  let pileIdx = -1;
+  let capaciteRestante = 0;
+  let rangeeCourante = null;
+  let placeDansRangee = 0;
+  let pilesChangees = false;
+
+  function ouvrirPileSuivante(){
+    pileIdx += 1;
+    let pile = pilesSerie[pileIdx];
+    if(!pile){
+      const derniere = pilesSerie[pilesSerie.length - 1];
+      const hauteur = derniere ? derniere.hauteurCible : (cat.hauteurPile || 10);
+      pile = {
+        id: 'pile_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+        lieu: lk, categoryKey, numero: pilesSerie.length + 1,
+        hauteurCible: hauteur, fermee: false
+      };
+      pilesSerie.push(pile);
+      PILES.push(pile);
+      pilesChangees = true;
+    }
+    etats.push({ pile, rangees: [] });
+    capaciteRestante = pile.hauteurCible * PILE_RANGEE_CAPACITE;
+    rangeeCourante = null;
+    placeDansRangee = 0;
+  }
+
+  ouvrirPileSuivante();
+
+  candidats.forEach(c => {
+    let reste = c.quantite;
+    while(reste > 0){
+      // Une pile fermée manuellement a déjà sa hauteurCible figée à sa
+      // hauteur réelle (voir fermerPile) : capaciteRestante retombe donc à 0
+      // exactement à cette hauteur, sans règle particulière à ajouter ici.
+      if(capaciteRestante <= 0){
+        ouvrirPileSuivante();
+      }
+      if(!rangeeCourante || placeDansRangee >= PILE_RANGEE_CAPACITE){
+        rangeeCourante = [];
+        etats[pileIdx].rangees.push(rangeeCourante);
+        placeDansRangee = 0;
+      }
+      const placeDispoRangee = PILE_RANGEE_CAPACITE - placeDansRangee;
+      const aPlacer = Math.min(reste, placeDispoRangee, capaciteRestante);
+      if(aPlacer <= 0){ ouvrirPileSuivante(); continue; }
+      rangeeCourante.push({ lot: c.lot, quantite: aPlacer });
+      placeDansRangee += aPlacer;
+      capaciteRestante -= aPlacer;
+      reste -= aPlacer;
+    }
+  });
+
+  if(pilesChangees) savePiles();
+  return etats;
+}
+
+// Toutes les séries (lieu, catégorie) à afficher dans le registre : chaque
+// catégorie qui a au moins un moule suivi, croisée avec chaque lieu où elle
+// a réellement du fromage suivi — directement affecté dès la fabrication,
+// arrivé par un mouvement, ou déjà doté d'une pile — pour ne pas lister des
+// lieux sans rapport.
+function listeSeriesPiles(){
+  const series = [];
+  CATEGORIES.forEach(cat => {
+    if(!categorieSuiviPilesActif(cat.key)) return;
+    const lieuxConcernes = new Set(['']);
+    entries.forEach(e => {
+      if(e.categoryKey !== cat.key) return;
+      (e.fromages || []).forEach(l => { if(entreeQuantitePileSuivie(e, l.lieu || '') > 0) lieuxConcernes.add(l.lieu || ''); });
+    });
+    mouvements.forEach(m => {
+      const e = entries.find(x => x.lot === m.lot);
+      if(e && e.categoryKey === cat.key && m.lieuArrivee) lieuxConcernes.add(m.lieuArrivee);
+    });
+    PILES.forEach(p => { if(p.categoryKey === cat.key) lieuxConcernes.add(p.lieu || ''); });
+    [...lieuxConcernes].forEach(lk => series.push({ lieu: lk, categoryKey: cat.key }));
+  });
+  return series;
+}
+
+function fermerPile(pileId){
+  const pile = PILES.find(p => p.id === pileId);
+  if(!pile) return;
+  if(!window.confirm(`Fermer cette pile à sa hauteur actuelle ? Elle ne recevra plus de nouveaux fromages — les suivants iront dans la pile suivante.`)) return;
+  // La hauteur cible se fige à la hauteur réellement atteinte maintenant.
+  const etats = calculerEtatPiles(pile.lieu, pile.categoryKey);
+  const etatPile = etats.find(et => et.pile.id === pileId);
+  if(etatPile) pile.hauteurCible = Math.max(1, etatPile.rangees.length);
+  pile.fermee = true;
+  savePiles();
+  renderPilesPage();
 }
 
 // Liste compacte : une carte par lieu, Modifier ouvre sa fiche en plein écran
@@ -7855,12 +8158,13 @@ function regCategoryMoulesBlock(){
   const moules = regCategoryDraft.moules;
   return `
     <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-      <thead><tr style="text-align:left; color:var(--slate);"><th style="padding:4px 6px;">Poids</th><th style="padding:4px 6px;">Unité</th><th style="padding:4px 6px;">Colissage</th><th style="padding:4px 6px;">Statut</th><th></th></tr></thead>
+      <thead><tr style="text-align:left; color:var(--slate);"><th style="padding:4px 6px;">Poids</th><th style="padding:4px 6px;">Unité</th><th style="padding:4px 6px;">Colissage</th><th style="padding:4px 6px;">Statut</th><th style="padding:4px 6px;">Piles</th><th></th></tr></thead>
       <tbody>
         ${moules.map((poids, mi) => {
           const unite = regCategoryDraft.moulesUnites[mi] || 'kg';
           const actif = !(regCategoryDraft.moulesActifs && regCategoryDraft.moulesActifs[mi] === false);
           const affiche = unite === 'g' ? Math.round(poids*1000) : poids;
+          const suiviPiles = !!(regCategoryDraft.suiviPiles && regCategoryDraft.suiviPiles[mi]);
           return `
           <tr style="border-top:1px solid var(--line); ${actif ? '' : 'opacity:0.6;'}">
             <td data-label="Poids" style="padding:4px 6px;"><input type="number" class="reg-cat-moule-poids" data-mi="${mi}" min="0" step="0.01" value="${affiche}" style="width:90px;"></td>
@@ -7872,6 +8176,7 @@ function regCategoryMoulesBlock(){
             </td>
             <td data-label="Colissage (nb par colis)" style="padding:4px 6px;"><input type="number" class="reg-cat-moule-colis" data-mi="${mi}" min="1" step="1" value="${(regCategoryDraft.parColis && regCategoryDraft.parColis[mi]) || 1}" style="width:64px;"></td>
             <td data-label="Statut" style="padding:4px 6px;">${actif ? 'En production' : '<span style="font-weight:600;">Ne plus produire</span>'}</td>
+            <td data-label="Suivi des piles d'affinage" style="padding:4px 6px; text-align:center;"><input type="checkbox" class="reg-cat-moule-piles" data-mi="${mi}" ${suiviPiles ? 'checked' : ''} style="width:auto;"></td>
             <td data-label="" style="padding:4px 6px; text-align:right; white-space:nowrap;">
               <button type="button" class="ghost reg-cat-moule-toggle" data-mi="${mi}" style="padding:2px 8px; font-size:0.8rem;">${actif ? 'Ne plus produire' : 'Remettre en production'}</button>
               <button type="button" class="ghost reg-cat-moule-remove" data-mi="${mi}" style="padding:2px 8px; font-size:0.8rem;">Supprimer</button>
@@ -7883,6 +8188,13 @@ function regCategoryMoulesBlock(){
     <button type="button" id="regCatMouleAddBtn" class="rm" style="margin-top:10px;">+ Ajouter un moule</button>
     <div class="hint" style="margin-top:6px;">Colissage : combien de fromages de ce moule tiennent dans un colis d'expédition — sert à compter les colis sur la lettre de voiture.</div>
     <div class="hint" style="margin-top:6px;">Un moule déjà utilisé en fabrication : préférez "Ne plus produire" à "Supprimer", pour garder son historique de stock et de traçabilité.</div>
+    <div class="hint" style="margin-top:6px;">Piles : coche "Suivi des piles" pour le(s) moule(s) rangés en pile d'affinage (voir Consultation → Piles) — laisse les petits formats décochés si vous ne les rangez pas de cette façon.</div>
+    ${(regCategoryDraft.suiviPiles || []).some(Boolean) ? `
+    <div style="margin-top:14px;">
+      <label for="regCatHauteurPile">Hauteur de pile par défaut (nombre de rangées de 6 fromages)</label>
+      <input type="number" id="regCatHauteurPile" min="1" step="1" value="${regCategoryDraft.hauteurPile || 10}" style="width:80px;">
+    </div>
+    ` : ''}
   `;
 }
 
@@ -7922,6 +8234,24 @@ function wireRegCategoryMouleInnerButtons(){
       rebuildRegCategoryMoulesSection();
     });
   });
+  // Jack 27/12/2026 : suivi des piles d'affinage, par moule (un moule "gros
+  // format" peut être suivi alors qu'un moule "petit format" de la même
+  // catégorie ne l'est pas).
+  document.querySelectorAll('.reg-cat-moule-piles').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const mi = parseInt(chk.dataset.mi, 10);
+      if(!regCategoryDraft.suiviPiles) regCategoryDraft.suiviPiles = regCategoryDraft.moules.map(() => false);
+      regCategoryDraft.suiviPiles[mi] = chk.checked;
+      rebuildRegCategoryMoulesSection();
+    });
+  });
+  const hauteurPileInp = document.getElementById('regCatHauteurPile');
+  if(hauteurPileInp){
+    hauteurPileInp.addEventListener('input', () => {
+      const v = parseInt(hauteurPileInp.value, 10);
+      regCategoryDraft.hauteurPile = (isNaN(v) || v < 1) ? 10 : v;
+    });
+  }
   document.querySelectorAll('.reg-cat-moule-remove').forEach(btn => {
     btn.addEventListener('click', () => {
       const mi = parseInt(btn.dataset.mi, 10);
@@ -7935,6 +8265,7 @@ function wireRegCategoryMouleInnerButtons(){
       if(regCategoryDraft.moulesActifs) regCategoryDraft.moulesActifs.splice(mi, 1);
       regCategoryDraft.prix.splice(mi, 1);
       regCategoryDraft.parColis.splice(mi, 1);
+      if(regCategoryDraft.suiviPiles) regCategoryDraft.suiviPiles.splice(mi, 1);
       rebuildRegCategoryMoulesSection();
     });
   });
@@ -7946,6 +8277,7 @@ function wireRegCategoryMouleInnerButtons(){
       if(regCategoryDraft.moulesActifs) regCategoryDraft.moulesActifs.push(true);
       regCategoryDraft.prix.push(0);
       regCategoryDraft.parColis.push(1);
+      if(regCategoryDraft.suiviPiles) regCategoryDraft.suiviPiles.push(false);
       rebuildRegCategoryMoulesSection();
     });
   }
@@ -8059,10 +8391,15 @@ REG_ITEM_BUILDERS.fromages = {
         // cette fiche. Ajouter/retirer un moule ci-dessous ajoute/retire la
         // case de prix correspondante (voir wireRegCategoryMouleInnerButtons).
         prix: cat.prix && cat.prix.length === cat.moules.length ? [...cat.prix] : cat.moules.map(() => 0),
-        parColis: cat.parColis && cat.parColis.length === cat.moules.length ? [...cat.parColis] : cat.moules.map(() => 1)
+        parColis: cat.parColis && cat.parColis.length === cat.moules.length ? [...cat.parColis] : cat.moules.map(() => 1),
+        // Jack 27/12/2026 : suivi des piles d'affinage (voir Consultation →
+        // Piles) — un booléen par moule, une hauteur par défaut pour la
+        // catégorie entière (voir regCategoryMoulesBlock).
+        suiviPiles: cat.suiviPiles && cat.suiviPiles.length === cat.moules.length ? [...cat.suiviPiles] : cat.moules.map(() => false),
+        hauteurPile: cat.hauteurPile || 10
       };
     } else {
-      regCategoryDraft = { key: null, label: 'Nouveau fromage', milks: ['Brebis'], ingredients: [], moules: [1], moulesUnites: ['kg'], moulesActifs: undefined, lettre: '', prix: [0], parColis: [1] };
+      regCategoryDraft = { key: null, label: 'Nouveau fromage', milks: ['Brebis'], ingredients: [], moules: [1], moulesUnites: ['kg'], moulesActifs: undefined, lettre: '', prix: [0], parColis: [1], suiviPiles: [false], hauteurPile: 10 };
     }
     renderRegCategoryForm();
   },
@@ -8099,7 +8436,11 @@ REG_ITEM_BUILDERS.fromages = {
       moulesActifs: regCategoryDraft.moulesActifs ? [...regCategoryDraft.moulesActifs] : undefined,
       lettre, prix,
       parColis: (regCategoryDraft.parColis && regCategoryDraft.parColis.length === regCategoryDraft.moules.length)
-        ? [...regCategoryDraft.parColis] : regCategoryDraft.moules.map(() => 1)
+        ? [...regCategoryDraft.parColis] : regCategoryDraft.moules.map(() => 1),
+      // Jack 27/12/2026 : suivi des piles d'affinage — voir regCategoryMoulesBlock.
+      suiviPiles: (regCategoryDraft.suiviPiles && regCategoryDraft.suiviPiles.length === regCategoryDraft.moules.length)
+        ? [...regCategoryDraft.suiviPiles] : regCategoryDraft.moules.map(() => false),
+      hauteurPile: regCategoryDraft.hauteurPile || 10
     };
     const oldCat = index !== null ? CATEGORIES[index] : CATEGORIES.find(c => c.key === key);
     // Détecte les renommages (même position de moule) et met à jour l'historique existant.
