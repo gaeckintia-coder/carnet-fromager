@@ -4644,6 +4644,15 @@ function campaignRemainingStock(key){
       producedParType[l.type] += l.quantite;
     });
   });
+  // Jack 27/12/2026 : le stock de départ (voir Réglages) compte aussi dans le stock
+  // restant de SA campagne d'origine, sinon une campagne qui n'a que du stock de
+  // départ (pas encore de fabrication) semble n'avoir jamais de stock.
+  STOCK_INITIAL_LIGNES.forEach(l => {
+    const campagne = l.campagne || (STOCK_INITIAL_DATE ? campaignLabel(STOCK_INITIAL_DATE) : computeCurrentCampaign());
+    if(campagne !== key) return;
+    if(producedParType[l.type] === undefined) producedParType[l.type] = 0;
+    producedParType[l.type] += l.quantite;
+  });
   const soldParType = {};
   allCheeseTypes().forEach(ct => { soldParType[ct.label] = 0; });
   saloirEntries.filter(e => (e.campagne || campaignLabel(e.date)) === key).forEach(e => {
@@ -4658,7 +4667,13 @@ function campaignRemainingStock(key){
 function populateSaloirCampagneSelect(forceSmartDefault){
   const sel = document.getElementById('saloirCampagne');
   const current = sel.value;
-  const known = [...new Set(entries.map(e => campaignLabel(e.date)))];
+  // Jack 27/12/2026 : les campagnes proposées venaient uniquement des fabrications —
+  // une campagne qui n'a que du stock de départ (voir Réglages) n'apparaissait jamais,
+  // alors que c'est justement la seule chose qu'on peut y sortir.
+  const known = [...new Set([
+    ...entries.map(e => campaignLabel(e.date)),
+    ...STOCK_INITIAL_LIGNES.map(l => l.campagne || (STOCK_INITIAL_DATE ? campaignLabel(STOCK_INITIAL_DATE) : computeCurrentCampaign()))
+  ])];
   const nowCampaign = computeCurrentCampaign();
   if(known.length === 0) known.push(nowCampaign);
   known.sort();
