@@ -3434,7 +3434,12 @@ function renderPilesPage(){
         </div>
         ${pileDetailOuverte === pile.id ? `
         <div style="padding:10px 12px; border-top:1px solid var(--line);">
-          ${rangees.length === 0 ? '<div class="hint">Pile vide pour le moment.</div>' : rangees.map((rangeeSegments, ri) => `
+          ${rangees.length === 0 ? '<div class="hint">Pile vide pour le moment.</div>' :
+            // Jack 27/12/2026 : affichage du haut vers le bas (rangée la plus
+            // haute en premier), pour correspondre à ce qu'on voit en se
+            // mettant face à la pile réelle — seul l'ordre d'affichage
+            // change, "Rangée N" garde le même numéro qu'avant (1 = le bas).
+            rangees.map((rangeeSegments, ri) => `
             <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--line);">
               <span>Rangée ${ri+1}${ri === rangees.length-1 && rangees.length < pile.hauteurCible ? ' (en cours)' : ''}</span>
               <span>${rangeeSegments.map(s => s.lot
@@ -3442,7 +3447,7 @@ function renderPilesPage(){
                 : `${s.quantite} × (sans lot)`
               ).join(' + ')}</span>
             </div>
-          `).join('')}
+          `).reverse().join('')}
           <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
             ${!pile.fermee ? `<button type="button" class="ghost pile-fermer-btn" data-pile="${pile.id}">Fermer cette pile à sa hauteur actuelle</button>` : ''}
             ${lotsPile.length > 0 ? `<button type="button" class="ghost pile-fiche-btn" data-lots="${lotsPile.join(',')}">Voir / imprimer la fiche complète de cette pile</button>` : ''}
