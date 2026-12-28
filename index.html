@@ -1394,7 +1394,13 @@ let saisieFullscreenState = null;
 function enterSaisieFullscreen(formEl){
   if(!formEl) return;
   if(saisieFullscreenState && saisieFullscreenState.formEl === formEl) return;
-  if(saisieFullscreenState) exitSaisieFullscreen();
+  // Jack 28/12/2026 : passer d'un plein écran à un autre (ex. depuis Piles,
+  // cliquer un numéro de lot qui ouvre la Traçabilité) sortait d'abord de
+  // l'ancien plein écran, ce qui remettait la NOUVELLE page (formEl) dans
+  // l'état caché qu'elle avait avant — par-dessus son affichage qu'on vient
+  // de choisir juste après. Résultat : plus aucune page visible (écran
+  // blanc). On remet formEl visible juste après la sortie de l'ancien état.
+  if(saisieFullscreenState){ exitSaisieFullscreen(); formEl.style.display = ''; }
   const pageContainer = formEl.parentElement;
   if(!pageContainer) return;
   const hiddenEls = [...pageContainer.children].filter(el => el !== formEl);
