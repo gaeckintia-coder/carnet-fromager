@@ -5673,6 +5673,23 @@ function listeSeriesPiles(){
   return series;
 }
 
+// Jack 28/12/2026 soir : dans la fiche de fabrication, afficher la ou les
+// piles où se trouve actuellement ce lot (il peut être réparti dans deux
+// piles, par ex. si une partie est partie directement en cave sous vide à
+// la fabrication) — juste indicatif ("pas direct"), recalculé à chaque
+// affichage comme le reste du registre des piles, jamais stocké.
+function pilesActuellesPourLot(lot){
+  if(!lot) return [];
+  const numeros = new Set();
+  listeSeriesPiles().forEach(({lieu, categoryKey}) => {
+    calculerEtatPiles(lieu, categoryKey).forEach(({pile, rangees}) => {
+      const presente = rangees.some(r => r.some(seg => seg.lot === lot));
+      if(presente) numeros.add(pile.numero);
+    });
+  });
+  return [...numeros].sort((a,b) => a-b);
+}
+
 function fermerPile(pileId){
   const pile = PILES.find(p => p.id === pileId);
   if(!pile) return;
@@ -5978,11 +5995,16 @@ function fabricationFicheBlock(e, highlightIngredientLot){
   const commentaireLigne = e.commentaire
     ? `<div class="hint" style="margin-top:4px;"><strong style="color:var(--pepper);">Commentaire :</strong> ${e.commentaire.replace(/</g,'&lt;')}</div>`
     : '';
+  const pilesLot = pilesActuellesPourLot(e.lot);
+  const pilesLigne = pilesLot.length > 0
+    ? `<div style="margin-top:6px;">${pilesLot.map(n => `<span style="display:inline-block; font-weight:800; font-size:1.1rem; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 9px; margin-right:6px;">P${n}</span>`).join('')}</div>`
+    : '';
   return `
     <div style="border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px;">
       <div style="font-weight:700;">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')} — Lot ${e.lot || '—'}</div>
       <div class="hint" style="margin-top:2px;">Lait transformé : ${fmt(e.transforme)} L${isPureBrebis ? ` · Brebis : ${fmt(e.brebis,0)}${e.nbTraites !== null && e.nbTraites !== undefined ? ` · Traites : ${fmt(e.nbTraites,0)}` : ''}` : ''}</div>
       <div style="margin-top:6px;">${fromageLignes}</div>
+      ${pilesLigne}
       ${ingredientsLigne}
       ${commentaireLigne}
     </div>
