@@ -2077,23 +2077,28 @@ function updatePrecoNbre(){
     el.value = '';
     return;
   }
-  // Jack 28/12/2026 : référence = la dernière fabrication (même type de lait),
-  // quel que soit le fromage, pour suivre l'évolution de la matière grasse ;
-  // tout est ramené en « grands fromages » de 4,8 kg (6 petits = 1 grand), et
-  // l'écart de rendement entre fromages (ex. Piment) vient du réglage « Rendement ».
-  const ref = referencePreco(cat);
-  if(!ref){
+  // Jack 28/12/2026 : références = les 4 dernières fabrications de même lait
+  // (quel que soit le fromage, pour suivre la matière grasse), moyennées au
+  // prorata du lait pour lisser. Tout est en « grands fromages » de 4,8 kg
+  // (6 petits = 1 grand) ; l'écart Piment/Nature vient du réglage « Rendement ».
+  const refs = referencesPreco(cat, 4);
+  if(!refs.length){
     el.value = 'Pas encore de référence pour ce fromage';
     return;
   }
-  const refCat = findCategory(ref.categoryKey);
-  const base = litresParGrandFromage(ref) * coefRendement(refCat);
-  const cible = base / coefRendement(cat);
+  let sumL = 0, sumGE = 0;
+  refs.forEach(r => {
+    const c = findCategory(r.categoryKey);
+    sumL += r.transforme;
+    sumGE += grandsEquivalents(r) / coefRendement(c);
+  });
+  const cible = (sumL / sumGE) / coefRendement(cat);
   const ge = val / cible;
-  const jj = new Date(ref.date + 'T00:00:00').toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
-  const ecart = (coefRendement(cat) / coefRendement(refCat) - 1) * 100;
-  const ajust = Math.abs(ecart) >= 0.05 ? `, ajusté ${ecart > 0 ? '+' : ''}${fmt(ecart,1)} % de rendement` : '';
-  el.value = `≈ ${fmt(ge,1)} grand(s) fromage(s) de 4,8 kg — d'après ${refCat.label} du ${jj}${ajust}`;
+  const f = d => new Date(d + 'T00:00:00').toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
+  const src = refs.length === 1
+    ? `d'après ${findCategory(refs[0].categoryKey).label} du ${f(refs[0].date)}`
+    : `moyenne des ${refs.length} dernières fabrications (${f(refs[refs.length-1].date)} → ${f(refs[0].date)})`;
+  el.value = `≈ ${fmt(ge,1)} grand(s) fromage(s) de 4,8 kg — ${src}`;
 }
 
 function toggleProductionFromageSection(prefillAltKeys){
@@ -2397,14 +2402,15 @@ function coefRendement(cat){
 }
 // Dernière fabrication utilisable comme référence pour estimer le nombre de
 // fromages : même type de lait, quelle que soit la catégorie.
-function referencePreco(cat){
+function referencesPreco(cat, n){
   const sig = signatureLaits(cat);
-  const pool = entries
+  return entries
     .map((e,i) => ({ e, i }))
     .filter(({e}) => e.id !== editingId && e.date && litresParGrandFromage(e) !== null)
     .filter(({e}) => { const c = findCategory(e.categoryKey); return c && signatureLaits(c) === sig; })
-    .sort((x,y) => y.e.date.localeCompare(x.e.date) || y.i - x.i);
-  return pool.length ? pool[0].e : null;
+    .sort((x,y) => y.e.date.localeCompare(x.e.date) || y.i - x.i)
+    .slice(0, n || 4)
+    .map(x => x.e);
 }
 // Mesure sur l'historique (indicatif, jamais appliqué tout seul) : pour chaque
 // fabrication de ce fromage, la fabrication d'un autre fromage (même lait) la
