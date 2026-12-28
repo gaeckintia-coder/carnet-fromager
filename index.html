@@ -2077,19 +2077,23 @@ function updatePrecoNbre(){
     el.value = '';
     return;
   }
-  const last = lastFabricationSameCategory(cat.key);
-  if(!last || !last.transforme){
+  // Jack 28/12/2026 : référence = la dernière fabrication (même type de lait),
+  // quel que soit le fromage, pour suivre l'évolution de la matière grasse ;
+  // tout est ramené en « grands fromages » de 4,8 kg (6 petits = 1 grand), et
+  // l'écart de rendement entre fromages (ex. Piment) vient du réglage « Rendement ».
+  const ref = referencePreco(cat);
+  if(!ref){
     el.value = 'Pas encore de référence pour ce fromage';
     return;
   }
-  const moule1Label = categoryMouleLabel(cat, cat.moules[0], 0);
-  const lastQteMoule1 = (last.fromages || []).filter(l => l.type === moule1Label).reduce((s,l) => s + l.quantite, 0);
-  if(!lastQteMoule1){
-    el.value = 'Pas encore de référence pour ce moule';
-    return;
-  }
-  const ratio = last.transforme / lastQteMoule1;
-  el.value = `${fmt(val / ratio, 1)} fromage(s) estimé(s) (moule principal)`;
+  const refCat = findCategory(ref.categoryKey);
+  const base = litresParGrandFromage(ref) * coefRendement(refCat);
+  const cible = base / coefRendement(cat);
+  const ge = val / cible;
+  const jj = new Date(ref.date + 'T00:00:00').toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
+  const ecart = (coefRendement(cat) / coefRendement(refCat) - 1) * 100;
+  const ajust = Math.abs(ecart) >= 0.05 ? `, ajusté ${ecart > 0 ? '+' : ''}${fmt(ecart,1)} % de rendement` : '';
+  el.value = `≈ ${fmt(ge,1)} grand(s) fromage(s) de 4,8 kg — d'après ${refCat.label} du ${jj}${ajust}`;
 }
 
 function toggleProductionFromageSection(prefillAltKeys){
@@ -2371,13 +2375,64 @@ function entryFromageTotal(e){
   return (e.fromages || []).reduce((s,l) => s + l.poidsUnitaire * l.quantite, 0);
 }
 
+// Jack 28/12/2026 : 6 petits fromages = 1 grand de 4,8 kg — on ramène donc
+// toute fabrication en « grands équivalents » d'après le poids total produit,
+// quels que soient les moules utilisés.
+const GRAND_FROMAGE_KG = 4.8;
+function grandsEquivalents(e){
+  const kg = entryFromageTotal(e);
+  return kg > 0 ? kg / GRAND_FROMAGE_KG : 0;
+}
 function litresParGrandFromage(e){
-  const cat = findCategory(e.categoryKey);
-  if(!cat || !e.transforme) return null;
-  const moule1Label = categoryMouleLabel(cat, cat.moules[0], 0);
-  const count = (e.fromages || []).filter(l => l.type === moule1Label).reduce((s,l) => s + l.quantite, 0);
-  if(!count) return null;
-  return e.transforme / count;
+  if(!e.transforme) return null;
+  const ge = grandsEquivalents(e);
+  return ge > 0 ? e.transforme / ge : null;
+}
+function signatureLaits(cat){ return [...cat.milks].sort().join('+'); }
+// Rendement d'un fromage par rapport aux autres, en % (Réglages → Fromages) :
+// +5 = 5 % de fromages en plus pour le même lait ; 0 = référence.
+function coefRendement(cat){
+  const p = parseFloat(cat && cat.rendementPct);
+  return 1 + (isNaN(p) ? 0 : p) / 100;
+}
+// Dernière fabrication utilisable comme référence pour estimer le nombre de
+// fromages : même type de lait, quelle que soit la catégorie.
+function referencePreco(cat){
+  const sig = signatureLaits(cat);
+  const pool = entries
+    .map((e,i) => ({ e, i }))
+    .filter(({e}) => e.id !== editingId && e.date && litresParGrandFromage(e) !== null)
+    .filter(({e}) => { const c = findCategory(e.categoryKey); return c && signatureLaits(c) === sig; })
+    .sort((x,y) => y.e.date.localeCompare(x.e.date) || y.i - x.i);
+  return pool.length ? pool[0].e : null;
+}
+// Mesure sur l'historique (indicatif, jamais appliqué tout seul) : pour chaque
+// fabrication de ce fromage, la fabrication d'un autre fromage (même lait) la
+// plus proche dans le temps, à 7 jours près au plus.
+function rendementMesure(catKey){
+  const cat = findCategory(catKey);
+  if(!cat) return null;
+  const sig = signatureLaits(cat);
+  const coefs = [];
+  entries.forEach(e => {
+    if(e.categoryKey !== catKey || !e.date) return;
+    const lC = litresParGrandFromage(e);
+    if(lC === null) return;
+    let best = null;
+    entries.forEach(o => {
+      if(o.categoryKey === catKey || !o.date) return;
+      const oc = findCategory(o.categoryKey);
+      if(!oc || signatureLaits(oc) !== sig) return;
+      const lD = litresParGrandFromage(o);
+      if(lD === null) return;
+      const dj = Math.abs(Date.parse(e.date) - Date.parse(o.date)) / 86400000;
+      if(dj <= 7 && (!best || dj < best.dj)) best = { dj, lD, cD: coefRendement(oc) };
+    });
+    if(best) coefs.push(best.cD * best.lD / lC);
+  });
+  if(!coefs.length) return { n: 0, pct: null };
+  const moy = coefs.reduce((s,c) => s + c, 0) / coefs.length;
+  return { n: coefs.length, pct: (moy - 1) * 100 };
 }
 
 function productionJournaliere(e){
@@ -9165,7 +9220,12 @@ function renderRegCategoryForm(){
         <label for="regCatLettre">Lettre / code</label>
         <input type="text" id="regCatLettre" maxlength="3" value="${(cat.lettre || '').replace(/"/g,'&quot;')}" style="width:80px; text-transform:uppercase;">
       </div>
+      <div>
+        <label for="regCatRendement">Rendement (%)</label>
+        <input type="number" id="regCatRendement" step="0.5" value="${cat.rendementPct || 0}" style="width:100px;">
+      </div>
     </div>
+    <p class="hint" style="margin:-8px 0 16px; display:block;">Rendement : 0 pour le fromage de référence ; +5 si ce fromage donne 5 % de fromages en plus avec le même lait (ex. Piment par rapport à Nature). Sert à la préconisation du nombre de fromages en saisie.${(() => { const m = cat.key ? rendementMesure(cat.key) : null; if(!m) return ''; return m.n ? ` <strong>Mesuré sur ton historique : ${m.pct > 0 ? '+' : ''}${fmt(m.pct,1)} %</strong> (${m.n} comparaison${m.n>1?'s':''} à 7 jours près) — indicatif, à toi de régler.` : ' Pas encore assez de fabrications proches avec un autre fromage pour mesurer.'; })()}</p>
     <p class="hint" style="margin:-8px 0 16px; display:block;">Le prix moyen HT de la saison (un prix par moule) se vérifie et se modifie directement depuis Stock → Valorisation du stock, juste avant l'impression.</p>
     <h3 style="margin:16px 0 8px; color:var(--pasture);">Moules</h3>
     <div id="regCatMoulesSection">${regCategoryMoulesBlock()}</div>
@@ -9201,7 +9261,8 @@ REG_ITEM_BUILDERS.fromages = {
         // Piles) — un booléen par moule, une hauteur par défaut pour la
         // catégorie entière (voir regCategoryMoulesBlock).
         suiviPiles: cat.suiviPiles && cat.suiviPiles.length === cat.moules.length ? [...cat.suiviPiles] : cat.moules.map(() => false),
-        hauteurPile: cat.hauteurPile || 10
+        hauteurPile: cat.hauteurPile || 10,
+        rendementPct: cat.rendementPct || 0
       };
     } else {
       regCategoryDraft = { key: null, label: 'Nouveau fromage', milks: ['Brebis'], ingredients: [], moules: [1], moulesUnites: ['kg'], moulesActifs: undefined, lettre: '', prix: [0], parColis: [1], suiviPiles: [false], hauteurPile: 10 };
@@ -9245,7 +9306,8 @@ REG_ITEM_BUILDERS.fromages = {
       // Jack 27/12/2026 : suivi des piles d'affinage — voir regCategoryMoulesBlock.
       suiviPiles: (regCategoryDraft.suiviPiles && regCategoryDraft.suiviPiles.length === regCategoryDraft.moules.length)
         ? [...regCategoryDraft.suiviPiles] : regCategoryDraft.moules.map(() => false),
-      hauteurPile: regCategoryDraft.hauteurPile || 10
+      hauteurPile: regCategoryDraft.hauteurPile || 10,
+      rendementPct: (() => { const v = parseFloat(document.getElementById('regCatRendement').value); return isNaN(v) ? 0 : v; })()
     };
     const oldCat = index !== null ? CATEGORIES[index] : CATEGORIES.find(c => c.key === key);
     // Détecte les renommages (même position de moule) et met à jour l'historique existant.
