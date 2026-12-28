@@ -3427,6 +3427,12 @@ function renderPilesPage(){
     return;
   }
   let detailAEncoreUnePile = false;
+  const entete = `
+    <div style="margin-bottom:16px;">
+      <button type="button" class="ghost" id="finSaisonPilesBtn" style="border:1px solid var(--line);">Fin de saison : fermer toutes les piles ouvertes</button>
+      <div class="hint" style="margin-top:4px;">Les piles non terminées (cave d'affinage comme sous-vide) sont figées à leur hauteur actuelle : plus rien ne s'y ajoute, et un déplacement les garde intactes sans les mélanger à la suivante.</div>
+    </div>
+  `;
   const blocs = series.map(({lieu, categoryKey}) => {
     const cat = findCategory(categoryKey);
     const etats = calculerEtatPiles(lieu, categoryKey);
@@ -3483,9 +3489,11 @@ function renderPilesPage(){
       ${lignes || '<div class="empty">Aucune pile pour le moment.</div>'}
     `;
   }).join('');
-  listHolder.innerHTML = blocs;
+  listHolder.innerHTML = entete + blocs;
   if(!detailAEncoreUnePile) pileDetailOuverte = null;
   detailHolder.innerHTML = '';
+  const finSaisonBtn = document.getElementById('finSaisonPilesBtn');
+  if(finSaisonBtn) finSaisonBtn.addEventListener('click', cloturerSaisonPiles);
   listHolder.querySelectorAll('.pile-row-toggle').forEach(row => {
     row.addEventListener('click', () => {
       const id = row.dataset.pile;
@@ -5699,6 +5707,35 @@ function fermerPile(pileId){
   const etatPile = etats.find(et => et.pile.id === pileId);
   if(etatPile) pile.hauteurCible = Math.max(1, etatPile.rangees.length);
   pile.fermee = true;
+  savePiles();
+  renderPilesPage();
+}
+
+// Jack 28/12/2026 soir : « fin de saison » — fermer d'UN coup toutes les
+// piles encore ouvertes (cave d'affinage comme sous-vide, toutes catégories
+// confondues) à leur hauteur actuelle, comme fermerPile mais pour toutes à
+// la fois. Pour une pile incomplète en fin de saison : plus rien ne s'y
+// ajoute, et déplacée plus tard (descendrePile), elle garde ce contenu figé
+// sans se mélanger avec la pile suivante de la nouvelle saison.
+function cloturerSaisonPiles(){
+  const candidats = [];
+  listeSeriesPiles().forEach(({lieu, categoryKey}) => {
+    calculerEtatPiles(lieu, categoryKey).forEach(({pile, rangees}) => {
+      if(!pile.fermee && rangees.length > 0) candidats.push({ pile, rangees });
+    });
+  });
+  if(candidats.length === 0){
+    window.alert('Aucune pile ouverte à fermer pour le moment : tout est déjà figé.');
+    return;
+  }
+  const resume = candidats.map(({pile, rangees}) =>
+    `Pile ${pile.numero} (${lieuNom(pile.lieu)}, ${rangees.length} rangée${rangees.length > 1 ? 's' : ''})`
+  ).join('\n');
+  if(!window.confirm(`Fermer ${candidats.length} pile${candidats.length > 1 ? 's' : ''} à leur hauteur actuelle (fin de saison) ?\n\n${resume}\n\nElles ne recevront plus de nouveaux fromages — les prochains iront dans une nouvelle pile.`)) return;
+  candidats.forEach(({pile, rangees}) => {
+    pile.hauteurCible = Math.max(1, rangees.length);
+    pile.fermee = true;
+  });
   savePiles();
   renderPilesPage();
 }
