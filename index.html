@@ -2401,8 +2401,12 @@ function lundiDeSemaine(dateStr){
   return d;
 }
 function semaineKeyDe(dateStr){
+  // Jack 28/12 soir : toISOString() convertit en UTC et décalait la date
+  // d'un jour en heure française (découvert par un test, pas une supposition)
+  // — on formate en heure locale, comme todayISO() le fait déjà ailleurs.
   const d = lundiDeSemaine(dateStr);
-  return d.toISOString().slice(0,10);
+  const yyyy = d.getFullYear(), mm = String(d.getMonth()+1).padStart(2,'0'), dd = String(d.getDate()).padStart(2,'0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 function semaineLabelDe(key){
   const d = new Date(key + 'T00:00:00');
@@ -2410,10 +2414,26 @@ function semaineLabelDe(key){
 }
 function productionHebdoBrebis(){
   const map = {};
-  entries.forEach(e => {
-    const cat = findCategory(e.categoryKey);
-    const isPureBrebis = cat && cat.milks.length === 1 && cat.milks[0] === 'Brebis';
-    if(!isPureBrebis || !e.transforme || !e.brebis || !e.date) return;
+  // Jack 28/12 soir : en plus du lissage par semaine, on ne compte pas une
+  // fabrication dont le nombre de brebis a AUGMENTÉ par rapport à la
+  // fabrication précédente — une hausse signale le plus souvent des brebis
+  // tout juste remontées par OviLink (vente d'agneaux, brebis ajoutée...)
+  // mais pas encore réellement traites ce jour-là, ce qui ferait baisser le
+  // litrage/brebis à tort. Une baisse, elle, reste comptée normalement.
+  // Revers de la médaille, assumé : si des brebis commencent vraiment à
+  // être traites le même jour où leur nombre augmente (ex. agnelles qui
+  // entrent en lactation), cette fabrication-là serait aussi exclue à tort.
+  const pures = entries
+    .filter(e => {
+      const cat = findCategory(e.categoryKey);
+      return cat && cat.milks.length === 1 && cat.milks[0] === 'Brebis' && e.transforme && e.brebis && e.date;
+    })
+    .sort((a,b) => (a.date||'').localeCompare(b.date||''));
+  let brebisPrecedent = null;
+  pures.forEach(e => {
+    const exclure = brebisPrecedent !== null && e.brebis > brebisPrecedent;
+    brebisPrecedent = e.brebis;
+    if(exclure) return;
     const jours = (e.jours && e.jours > 0) ? e.jours : 1;
     const key = semaineKeyDe(e.date);
     if(!map[key]) map[key] = { litres:0, brebisJours:0 };
