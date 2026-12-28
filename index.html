@@ -3023,6 +3023,7 @@ document.getElementById('productionFormToggle').addEventListener('click', () => 
 
 function cancelEdit(){
   editingId = null;
+  try{ effacerBrouillonFabrication(); }catch(e){}
   document.getElementById('entryForm').reset();
   document.getElementById('date').value = todayISO();
   document.getElementById('precoNbre').value = '';
@@ -3122,6 +3123,7 @@ document.getElementById('entryForm').addEventListener('submit', async (ev) => {
     if(lotInfo) commitLotCounter(lotInfo.monthKeyStr, lotInfo.next);
   }
 
+  try{ effacerBrouillonFabrication(); }catch(e){}
   ev.target.reset();
   document.getElementById('date').value = todayISO();
   document.getElementById('precoNbre').value = '';
@@ -8090,6 +8092,108 @@ previewLotNumber();
 
 render();
 loadEntries();
+
+// ============================================================================
+// Jack 28/12/2026 nuit : si l'appli se ferme par inadvertance (écran éteint,
+// appli fermée depuis les tâches récentes...) PENDANT une saisie de Nouvelle
+// fabrication, on la retrouve au prochain lancement avec tout ce qui était
+// déjà tapé — plutôt que d'essayer d'empêcher la fermeture, qui n'est pas
+// fiable sur mobile (fermer l'appli depuis les tâches récentes, ou une
+// coupure de batterie, ne déclenchent aucun évènement qu'on puisse
+// intercepter à coup sûr). Le brouillon est effacé dès que la saisie est
+// enregistrée normalement, ou explicitement abandonnée (« Annuler la
+// saisie ») — replier la fiche ou faire « ← Retour » sans l'un des deux ne
+// l'efface pas : les valeurs restent de toute façon affichées tant que
+// l'appli n'a pas redémarré, donc rien n'est perdu dans ce cas non plus.
+//
+// Clé volontairement SANS le préfixe "brebis:" : sync-fromagerie.js partage
+// en ligne toute clé "brebis:..." (sauf sa propre liste, qu'on ne touche
+// pas) — un brouillon en cours de saisie n'a rien à faire sur l'autre
+// téléphone. Même règle pour le bandeau de sauvegarde plus bas, qui ne
+// compte que les clés "brebis:..." : un brouillon ne doit pas gonfler le
+// compteur de modifications à sauvegarder.
+const BROUILLON_FABRICATION_CLE = 'cf_brouillon_fab';
+
+function construireBrouillonFabrication(){
+  const categoryKey = document.getElementById('typeProductionSelect').value;
+  const cat = findCategory(categoryKey);
+  const ingredientLotsHolder = document.getElementById('ingredientLotsFields');
+  const checkedAltKeys = ingredientLotsHolder ? currentAltCheckedKeys(ingredientLotsHolder, categoryKey) : [];
+  const isSingleBrebis = cat && cat.milks.length === 1 && cat.milks[0] === 'Brebis';
+  return {
+    categoryKey, checkedAltKeys,
+    date: document.getElementById('date').value,
+    brebis: document.getElementById('brebis').value,
+    transforme: document.getElementById('transforme').value,
+    nbTraites: document.getElementById('nbTraites').value,
+    lot: document.getElementById('lot').value,
+    commentaire: document.getElementById('commentaire').value,
+    responsables: [...document.querySelectorAll('#prodResponsable .resp-check:checked')].map(cb => cb.value),
+    fromages: readFromageLines(),
+    mixteMilks: (cat && !isSingleBrebis) ? [...document.querySelectorAll('.mixte-milk-qte')].map(inp => parseFloat(inp.value) || 0) : null
+  };
+}
+let brouillonFabricationMinuteur = null;
+function planifierSauvegardeBrouillonFabrication(){
+  if(editingId) return; // on ne fait pas de brouillon pour la MODIFICATION d'une fabrication déjà enregistrée : elle reste inchangée tant qu'on n'a pas validé, rien à retrouver
+  clearTimeout(brouillonFabricationMinuteur);
+  brouillonFabricationMinuteur = setTimeout(() => {
+    try{ localStorage.setItem(BROUILLON_FABRICATION_CLE, JSON.stringify(construireBrouillonFabrication())); }catch(e){}
+  }, 400);
+}
+function effacerBrouillonFabrication(){
+  try{ localStorage.removeItem(BROUILLON_FABRICATION_CLE); }catch(e){}
+}
+document.getElementById('entryForm').addEventListener('input', planifierSauvegardeBrouillonFabrication);
+document.getElementById('entryForm').addEventListener('change', planifierSauvegardeBrouillonFabrication);
+
+function restaurerBrouillonFabricationSiPresent(){
+  let b = null;
+  try{ b = JSON.parse(localStorage.getItem(BROUILLON_FABRICATION_CLE) || 'null'); }catch(e){}
+  if(!b || !b.categoryKey || !findCategory(b.categoryKey)) return;
+
+  document.getElementById('typeProductionSelect').value = b.categoryKey;
+  toggleProductionFromageSection(b.checkedAltKeys);
+  document.getElementById('date').value = b.date || todayISO();
+  document.getElementById('brebis').value = b.brebis || '';
+  document.getElementById('transforme').value = b.transforme || '';
+  document.getElementById('nbTraites').value = b.nbTraites || '';
+  document.getElementById('lot').value = b.lot || '';
+  document.getElementById('commentaire').value = b.commentaire || '';
+  document.querySelectorAll('#prodResponsable .resp-check').forEach(cb => { cb.checked = (b.responsables || []).includes(cb.value); });
+
+  const cat = findCategory(b.categoryKey);
+  cat.moules.forEach((poids, mi) => {
+    const label = categoryMouleLabel(cat, poids, mi);
+    const found = (b.fromages || []).find(l => l.type === label);
+    const input = document.getElementById('qte_cat_' + mi);
+    if(input) input.value = found ? found.quantite : '';
+    const lieuInput = document.getElementById('lieu_cat_' + mi);
+    if(lieuInput) lieuInput.value = (found && found.lieu) ? found.lieu : '';
+  });
+  updateFromageSubtotal();
+  try{ updatePrecoNbre(); }catch(e){}
+  try{ updatePrecoDoses(); }catch(e){}
+  if(b.mixteMilks){
+    b.mixteMilks.forEach((qte, i) => {
+      const milkInput = document.getElementById('mixteMilkQte_' + i);
+      if(milkInput) milkInput.value = qte;
+    });
+  }
+
+  openProductionForm();
+  const banniere = document.createElement('div');
+  banniere.style.cssText = 'background:#fdf0ea; border:2px solid var(--rust); border-radius:8px; padding:10px 12px; margin-bottom:14px; font-weight:600;';
+  banniere.innerHTML = `Saisie restaurée après une fermeture imprévue — vérifie avant d'enregistrer. <button type="button" id="ignorerBrouillonFabBtn" style="margin-left:10px; padding:4px 10px; font-size:0.85rem; font-weight:400;">Ignorer, repartir vide</button>`;
+  const form = document.getElementById('entryForm');
+  form.insertBefore(banniere, form.firstChild);
+  document.getElementById('ignorerBrouillonFabBtn').addEventListener('click', () => {
+    effacerBrouillonFabrication();
+    cancelEdit();
+    banniere.remove();
+  });
+}
+restaurerBrouillonFabricationSiPresent();
 
 document.getElementById('transforme').addEventListener('input', updatePrecoNbre);
 // Jack 25/12/2026 : litrage par jour et par brebis affiché pendant la saisie (même calcul que l'historique)
