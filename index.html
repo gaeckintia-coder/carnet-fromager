@@ -2098,7 +2098,7 @@ function updatePrecoNbre(){
   const src = refs.length === 1
     ? `d'après ${findCategory(refs[0].categoryKey).label} du ${f(refs[0].date)}`
     : `moyenne des ${refs.length} dernières fabrications (${f(refs[refs.length-1].date)} → ${f(refs[0].date)})`;
-  el.value = `≈ ${fmt(ge,1)} grand(s) fromage(s) de 4,8 kg — ${src}`;
+  el.value = `≈ ${ge.toLocaleString('fr-FR', {minimumFractionDigits:1, maximumFractionDigits:1})} grand(s) fromage(s) de 4,8 kg — ${src}`;
 }
 
 function toggleProductionFromageSection(prefillAltKeys){
