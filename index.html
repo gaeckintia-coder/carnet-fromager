@@ -2483,22 +2483,25 @@ function renderCourbeProduction(){
     holder.innerHTML = `<div class="empty">Pas encore assez de fabrications 100% lait de brebis avec le nombre de brebis renseigné pour tracer une courbe.</div>`;
     return;
   }
+  // Jack 28/12 soir : c'est une courbe de PRODUCTION par brebis, pas un
+  // cumul de litrage (déjà couvert ailleurs — Rapport annuel, calendrier de
+  // production) — on n'affiche donc que le taux L/brebis/jour, pas le
+  // litrage total de la semaine.
   const lignes = semaines.map(s => `
     <tr>
       <td data-label="Semaine">Sem. du ${s.label}</td>
-      <td data-label="Lait transformé" class="num">${fmt(s.litres)}</td>
       <td data-label="L / brebis / jour" class="num">${fmt(s.rate,3)}</td>
     </tr>
   `).join('');
   holder.innerHTML = `
     <div id="courbeProdPrintArea">
       ${fermeInfoHeader(true)}
-      <h2 style="margin-bottom:10px;">Production de lait par brebis et par jour — moyenne par semaine</h2>
+      <h2 style="margin-bottom:10px;">Production de lait par brebis et par jour</h2>
       <div style="background:var(--white); border-radius:14px; box-shadow:var(--shadow-sm); padding:16px; margin-bottom:18px;">
         ${svgCourbeHebdo(semaines)}
       </div>
       <table class="table-compact">
-        <thead><tr><th>Semaine</th><th>Lait transformé (L)</th><th>L / brebis / jour</th></tr></thead>
+        <thead><tr><th>Semaine</th><th>L / brebis / jour</th></tr></thead>
         <tbody>${lignes}</tbody>
       </table>
     </div>
