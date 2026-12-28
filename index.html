@@ -671,10 +671,6 @@
 
     <div class="fromage-block" id="fromageBlockPur">
       <div class="fab-lab"><div>Fromages produits</div><input type="text" id="precoNbre" readonly class="fab-preco-nb" tabindex="-1"></div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0 10px; font-size:0.9rem;">
-        <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" id="chuteBrutale" style="width:auto;"> Chute brutale du lait (froid, pluie)</label>
-        <span id="chuteBrutaleReglage" style="display:none;">lait plus riche : on rattrape <input type="number" id="chuteBrutalePct" min="0" max="100" step="5" style="width:64px;" inputmode="decimal"> % de la perte</span>
-      </div>
       <div id="fromageLines"></div>
       <div class="fromage-subtotal" id="fromageSubtotal"></div>
     </div>
@@ -2093,35 +2089,12 @@ function updatePrecoNbre(){
   const refCat = findCategory(ref.categoryKey);
   const base = litresParGrandFromage(ref) * coefRendement(refCat);
   const cible = base / coefRendement(cat);
-  // Jack 28/12/2026 : lors d'une chute brutale du lait (froid, pluie), le lait
-  // restant est plus riche : pour 2 fromages de lait perdus, on n'en perd qu'1.
-  // Case à cocher à la main ; part rattrapée réglable (50 % par défaut, valeur
-  // issue de son constat, pas mesurée).
-  const chute = document.getElementById('chuteBrutale');
-  const pctInput = document.getElementById('chuteBrutalePct');
-  const k = Math.min(1, Math.max(0, (parseFloat(pctInput && pctInput.value) || 0) / 100));
-  const litresRef = parseFloat(ref.transforme) || 0;
-  let litresEff = val, chuteTxt = '';
-  if(chute && chute.checked && litresRef > val){
-    litresEff = val + k * (litresRef - val);
-    chuteTxt = `, chute brutale : ${fmt(k*100,0)} % de la perte rattrapée`;
-  }
-  const ge = litresEff / cible;
+  const ge = val / cible;
   const jj = new Date(ref.date + 'T00:00:00').toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
   const ecart = (coefRendement(cat) / coefRendement(refCat) - 1) * 100;
   const ajust = Math.abs(ecart) >= 0.05 ? `, ajusté ${ecart > 0 ? '+' : ''}${fmt(ecart,1)} % de rendement` : '';
-  el.value = `≈ ${fmt(ge,1)} grand(s) fromage(s) de 4,8 kg — d'après ${refCat.label} du ${jj}${ajust}${chuteTxt}`;
+  el.value = `≈ ${fmt(ge,1)} grand(s) fromage(s) de 4,8 kg — d'après ${refCat.label} du ${jj}${ajust}`;
 }
-
-(function initChuteBrutale(){
-  const cb = document.getElementById('chuteBrutale'), pc = document.getElementById('chuteBrutalePct'), rg = document.getElementById('chuteBrutaleReglage');
-  if(!cb || !pc) return;
-  let v = 50;
-  try{ const r = localStorage.getItem('brebis:chuteBrutalePct'); if(r !== null && r !== '' && !isNaN(parseFloat(r))) v = parseFloat(r); }catch(e){}
-  pc.value = v;
-  cb.addEventListener('change', function(){ rg.style.display = cb.checked ? 'inline' : 'none'; updatePrecoNbre(); });
-  pc.addEventListener('input', function(){ try{ localStorage.setItem('brebis:chuteBrutalePct', pc.value); }catch(e){} updatePrecoNbre(); });
-})();
 
 function toggleProductionFromageSection(prefillAltKeys){
   const sel = document.getElementById('typeProductionSelect');
@@ -3109,7 +3082,6 @@ function cancelEdit(){
   document.getElementById('entryForm').reset();
   document.getElementById('date').value = todayISO();
   document.getElementById('precoNbre').value = '';
-  { const cb = document.getElementById('chuteBrutale'); if(cb){ cb.checked = false; const r = document.getElementById('chuteBrutaleReglage'); if(r) r.style.display = 'none'; } }
   document.getElementById('typeProductionSelect').value = CATEGORIES[0] ? CATEGORIES[0].key : '';
   toggleProductionFromageSection();
   previewLotNumber();
@@ -3210,7 +3182,6 @@ document.getElementById('entryForm').addEventListener('submit', async (ev) => {
   ev.target.reset();
   document.getElementById('date').value = todayISO();
   document.getElementById('precoNbre').value = '';
-  { const cb = document.getElementById('chuteBrutale'); if(cb){ cb.checked = false; const r = document.getElementById('chuteBrutaleReglage'); if(r) r.style.display = 'none'; } }
   document.getElementById('typeProductionSelect').value = CATEGORIES[0] ? CATEGORIES[0].key : '';
   toggleProductionFromageSection();
   previewLotNumber();
