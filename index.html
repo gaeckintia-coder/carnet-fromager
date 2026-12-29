@@ -2101,7 +2101,23 @@ function updatePrecoNbre(){
   const src = refs.length === 1
     ? `d'après ${findCategory(refs[0].categoryKey).label} du ${f(refs[0].date)}`
     : `moyenne des ${refs.length} dernières fabrications (${f(refs[refs.length-1].date)} → ${f(refs[0].date)})`;
-  el.value = `≈ ${ge.toLocaleString('fr-FR', {minimumFractionDigits:1, maximumFractionDigits:1})} grand(s) fromage(s) de 4,8 kg — ${src}`;
+  // Jack 29/12/2026 : s'il y a un petit moule (ex. Nature 0,8 kg, 6 par grand),
+  // on écrit « 10 grands + 2 petits (10,2) » : le chiffre après la virgule
+  // compte les petits (0,1 = 1 petit … 0,5 = 5 petits), et 6 petits = 1 grand.
+  const petitKg = Math.min(...(cat.moules || []).filter(m => m > 0));
+  const parGrand = Math.round(GRAND_FROMAGE_KG / petitKg);
+  let texteNb;
+  if(isFinite(petitKg) && petitKg < GRAND_FROMAGE_KG - 0.001 && parGrand >= 2 && parGrand <= 9){
+    let g = Math.floor(ge + 1e-9);
+    let pt = Math.round((ge - g) * parGrand);
+    if(pt >= parGrand){ g += 1; pt = 0; }
+    const partG = g > 0 ? `${g} grand${g > 1 ? 's' : ''}` : '';
+    const partP = pt > 0 ? `${pt} petit${pt > 1 ? 's' : ''}` : '';
+    texteNb = `≈ ${[partG, partP].filter(Boolean).join(' + ') || '0 grand'}${pt > 0 && g > 0 ? ` (${g},${pt})` : ''}`;
+  } else {
+    texteNb = `≈ ${ge.toLocaleString('fr-FR', {minimumFractionDigits:1, maximumFractionDigits:1})} grand(s) fromage(s) de 4,8 kg`;
+  }
+  el.value = `${texteNb} — ${src}`;
 }
 
 function toggleProductionFromageSection(prefillAltKeys){
