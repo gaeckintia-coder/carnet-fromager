@@ -512,7 +512,10 @@
 .fab-btns{display:flex;gap:10px;margin-top:6px}
 .fab-btns button{flex:1}
 .fab-btns .ghost{border:1px solid var(--line)}
-</style>
+.nav-lien{cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px;}
+    td.histo-cle, td.histo-cle *{font-weight:800;}
+    @media print{ .nav-lien{text-decoration:none;} }
+  </style>
 <!-- Jack 24/12/2026 : données en ligne (Firebase), éteint par défaut ; à garder -->
 <script src="sync-fromagerie.js" charset="utf-8"></script>
 </head>
@@ -2922,18 +2925,6 @@ function render(){
   // part — sinon elle resterait vide pour tout le monde et encombrerait l'historique.
   const showIngredientsCol = INGREDIENTS.some(i => i.lotTracking);
 
-  // Jack 29/12/2026 : pile(s) actuelle(s) du lot dans l'historique (recalculée,
-  // jamais stockée ; vide si le lot n'est plus dans une pile).
-  const pileLotPrefix = e => {
-    let ns = [];
-    try{ ns = pilesActuellesPourLot(e.lot); }catch(err){}
-    return ns.length ? `<span style="display:inline-block; font-weight:800; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 8px; margin-right:6px;">Pile ${ns.join(', ')}</span>` : '';
-  };
-  const pileCell = e => {
-    let ns = [];
-    try{ ns = pilesActuellesPourLot(e.lot); }catch(err){}
-    return ns.length ? ns.map(n => `<span style="display:inline-block; font-weight:800; font-size:1.05rem; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 9px; margin-right:4px;">P${n}</span>`).join('') : '—';
-  };
   const rows = pageItems.map(e => {
     const rendement = e.brebis ? e.transforme / e.brebis : null;
     const prodJour = productionJournaliere(e);
@@ -2947,18 +2938,25 @@ function render(){
     const ingredientsCell = (e.ingredientsUtilises && e.ingredientsUtilises.length)
       ? e.ingredientsUtilises.map(iu => `<div>${(iu.nom||iu.key).replace(/</g,'&lt;')}${iu.lot ? ` — lot ${iu.lot.replace ? iu.lot.replace(/</g,'&lt;') : iu.lot}` : ''}</div>`).join('')
       : '—';
+    const pilesInfos = (() => { try{ return pilesInfosPourLot(e.lot); }catch(err){ return []; } })();
+    const pilesBadges = pilesInfos.map(pl => `<span class="nav-lien" data-nav-pile="${pl.id}" style="display:inline-block; font-weight:800; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 8px; margin-right:6px;">Pile ${pl.numero}</span>`).join('');
+    const lotLien = e.lot ? `<span class="nav-lien" data-nav-lot="${encodeURIComponent(e.lot)}">${lotCellHtml(e)}</span>` : lotCellHtml(e);
+    const ingredientsCell2 = (e.ingredientsUtilises && e.ingredientsUtilises.length)
+      ? e.ingredientsUtilises.map(iu => `<div>${(iu.nom||iu.key).replace(/</g,'&lt;')}${iu.lot ? ` — lot <span class="nav-lien" data-nav-lot="${encodeURIComponent(iu.lot)}">${String(iu.lot).replace(/</g,'&lt;')}</span>` : ''}</div>`).join('')
+      : '—';
     return `
       <tr>
-        <td data-label="Réalisé par">${(e.responsables && e.responsables.length) ? e.responsables.join(', ') : (e.responsable || '—')}</td>
-        <td data-label="Date" class="num">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')}</td>
-        <td data-label="Lot">${pileLotPrefix(e)}${lotCellHtml(e)}</td>
+        <td data-label="Réalisé par" class="histo-cle">${(e.responsables && e.responsables.length) ? e.responsables.join(', ') : (e.responsable || '—')}</td>
+        <td data-label="Date" class="num histo-cle">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')}</td>
+        <td data-label="Lot" class="histo-cle">${pilesBadges}${lotLien}</td>
+        <td data-label="Fromages" class="histo-cle">${breakdown}</td>
+        <td data-label="Lait transformé" class="num histo-cle">${fmt(e.transforme)} L</td>
+        <td data-label="L / grand fromage équiv." class="num histo-cle">${litresGrandFromage!==null ? fmt(litresGrandFromage,2) : '—'}</td>
         ${isPureBrebis ? `<td data-label="Brebis" class="num">${fmt(e.brebis,0)}</td>` : ''}
         ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? `<div class="hint">${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j</div>` : ''}</td>` : ''}
-        <td data-label="Lait transformé" class="num">${fmt(e.transforme)}</td>
         ${isPureBrebis ? `<td data-label="Prod. journ. / brebis L" class="num">${prodJour!==null ? fmt(prodJour,3) : '—'}</td>` : ''}
-        <td data-label="Fromages">${breakdown}${fromageTotal > 0 ? `<div class="num" style="margin-top:4px; font-weight:600;">Total : ${fmt(fromageTotal,2)} kg</div>` : ''}</td>
-        ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell}</td>` : ''}
-        <td data-label="L / grand fromage équiv." class="num">${litresGrandFromage!==null ? fmt(litresGrandFromage,2) : '—'}</td>
+        <td data-label="Poids total" class="num">${fromageTotal > 0 ? `${fmt(fromageTotal,2)} kg` : '—'}</td>
+        ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell2}</td>` : ''}
         <td data-label="Commentaire">${e.commentaire ? `<strong style="color:var(--pepper);">${e.commentaire.replace(/</g,'&lt;')}</strong>` : '—'}</td>
         <td data-label=""><button class="ghost" onclick="startEdit('${e.id}')">Modifier</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="deleteEntry('${e.id}')">Supprimer</button></td>
       </tr>
@@ -2974,8 +2972,8 @@ function render(){
     <table>
       <thead>
         <tr>
-          <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Brebis</th><th>Traites</th><th>Lait transformé</th><th>Prod. journ. / brebis L</th>
-          <th>Fromages</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>L / grand fromage équiv.</th><th>Commentaire</th><th></th>
+          <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Fromages</th><th>Lait transformé</th><th>L / grand fromage équiv.</th>
+          <th>Brebis</th><th>Traites</th><th>Prod. journ. / brebis L</th><th>Poids total</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>Commentaire</th><th></th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -3280,10 +3278,10 @@ function closeConsultationSub(){
 }
 
 document.querySelectorAll('.consult-menu-btn').forEach(btn => {
-  btn.addEventListener('click', () => openConsultationSub(btn.dataset.key));
+  btn.addEventListener('click', () => { navReinitialiser(); openConsultationSub(btn.dataset.key); });
 });
 document.querySelectorAll('.consult-back-btn').forEach(btn => {
-  btn.addEventListener('click', closeConsultationSub);
+  btn.addEventListener('click', () => { (navPile.length || navOrigine) ? naviguerRetour() : closeConsultationSub(); });
 });
 
 // Bouton "← Retour" en haut de chaque saisie : pratique pour sortir tout de
@@ -3751,10 +3749,65 @@ function renderPilesPage(){
 // de "fiche" pour un lot (depuis un numéro de lot) ou pour toute une pile
 // (depuis "Voir / imprimer la fiche complète de cette pile").
 function ouvrirTracePourLots(lots){
-  openConsultationSub('tracabilite');
-  document.getElementById('lotSearchInput').value = lots.join(' ');
-  renderLotTrace();
+  naviguerVers({ kind:'trace', value: lots.map(l => /[\s,]/.test(l) ? `"${l}"` : l).join(' ') });
 }
+
+// Jack 29/12/2026 : navigation de proche en proche comme sur OviLink (brebis
+// → agneau → père…) : un lot, une pile ou un lot d'ingrédient cliquable ouvre
+// sa fiche ; « ← Retour » revient d'un cran, puis à l'Historique d'où l'on
+// est parti. navPile = écrans précédents ; l'écran affiché est le courant.
+let navPile = [];
+let navOrigine = null; // { onglet, y } si le parcours est parti d'un écran normal (ex. Historique)
+function navEtatCourant(){
+  const f = saisieFullscreenState && saisieFullscreenState.formEl;
+  if(!f) return null;
+  if(f.id === 'tracabilitePage') return { kind:'trace', value: document.getElementById('lotSearchInput').value || '' };
+  if(f.id === 'pilesPage') return { kind:'piles', pileId: pileDetailOuverte };
+  return null;
+}
+function navAfficher(st){
+  if(st.kind === 'trace'){
+    openConsultationSub('tracabilite');
+    document.getElementById('lotSearchInput').value = st.value;
+    renderLotTrace();
+    window.scrollTo(0, 0);
+  } else {
+    pileDetailOuverte = st.pileId || null;
+    openConsultationSub('piles');
+    renderPilesPage();
+    setTimeout(() => {
+      const r = st.pileId ? document.querySelector('.pile-row-toggle[data-pile="' + st.pileId + '"]') : null;
+      if(r) r.scrollIntoView({ block:'start' }); else window.scrollTo(0, 0);
+    }, 0);
+  }
+}
+function naviguerVers(st){
+  const cur = navEtatCourant();
+  if(cur){
+    const pareil = cur.kind === st.kind && (st.kind === 'trace' ? cur.value.trim() === st.value.trim() : cur.pileId === st.pileId);
+    if(pareil) return;
+    navPile.push(cur);
+  } else {
+    navPile = [];
+    navOrigine = { onglet: 'production', y: window.scrollY };
+  }
+  navAfficher(st);
+}
+function naviguerRetour(){
+  if(navPile.length){ navAfficher(navPile.pop()); return; }
+  const o = navOrigine;
+  navOrigine = null;
+  if(o){ exitSaisieFullscreen(); switchTab(o.onglet); window.scrollTo(0, o.y); }
+  else closeConsultationSub();
+}
+function navReinitialiser(){ navPile = []; navOrigine = null; }
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest ? ev.target.closest('[data-nav-lot], [data-nav-pile]') : null;
+  if(!t) return;
+  if(t.dataset.navPile){ naviguerVers({ kind:'piles', pileId: t.dataset.navPile }); return; }
+  let lot = ''; try{ lot = decodeURIComponent(t.dataset.navLot || ''); }catch(e){ lot = t.dataset.navLot || ''; }
+  if(lot) ouvrirTracePourLots([lot]);
+});
 
 document.getElementById('tabProduction').addEventListener('click', () => switchTab('production'));
 document.getElementById('tabMouvementsGroup').addEventListener('click', () => switchTab('mouvementsGroup'));
@@ -5900,16 +5953,19 @@ function listeSeriesPiles(){
 // piles, par ex. si une partie est partie directement en cave sous vide à
 // la fabrication) — juste indicatif ("pas direct"), recalculé à chaque
 // affichage comme le reste du registre des piles, jamais stocké.
-function pilesActuellesPourLot(lot){
+function pilesInfosPourLot(lot){
   if(!lot) return [];
-  const numeros = new Set();
+  const trouvees = new Map();
   listeSeriesPiles().forEach(({lieu, categoryKey}) => {
     calculerEtatPiles(lieu, categoryKey).forEach(({pile, rangees}) => {
       const presente = rangees.some(r => r.some(seg => seg.lot === lot));
-      if(presente) numeros.add(pile.numero);
+      if(presente) trouvees.set(pile.id, { id: pile.id, numero: pile.numero, categoryKey });
     });
   });
-  return [...numeros].sort((a,b) => a-b);
+  return [...trouvees.values()].sort((a,b) => a.numero - b.numero);
+}
+function pilesActuellesPourLot(lot){
+  return [...new Set(pilesInfosPourLot(lot).map(x => x.numero))];
 }
 
 function fermerPile(pileId){
@@ -6237,7 +6293,8 @@ function fabricationFicheBlock(e, highlightIngredientLot){
   const ingredientsLigne = (e.ingredientsUtilises && e.ingredientsUtilises.length)
     ? `<div class="hint" style="margin:4px 0;">Ingrédients : ${e.ingredientsUtilises.map(iu => {
         const label = `${(iu.nom||iu.key)}${iu.lot ? ` (lot ${iu.lot})` : ''}`;
-        return (highlightIngredientLot && highlightIngredientLot(iu.lot)) ? `<strong style="color:var(--pepper); background:#fdf0ea; padding:1px 4px; border-radius:4px;">${label}</strong>` : label;
+        const lien = iu.lot ? `<span class="nav-lien" data-nav-lot="${encodeURIComponent(iu.lot)}">${label}</span>` : label;
+        return (highlightIngredientLot && highlightIngredientLot(iu.lot)) ? `<strong style="color:var(--pepper); background:#fdf0ea; padding:1px 4px; border-radius:4px;">${lien}</strong>` : lien;
       }).join(', ')}</div>`
     : '';
   const fromageLignes = (e.fromages && e.fromages.length)
@@ -6246,13 +6303,13 @@ function fabricationFicheBlock(e, highlightIngredientLot){
   const commentaireLigne = e.commentaire
     ? `<div class="hint" style="margin-top:4px;"><strong style="color:var(--pepper);">Commentaire :</strong> ${e.commentaire.replace(/</g,'&lt;')}</div>`
     : '';
-  const pilesLot = pilesActuellesPourLot(e.lot);
+  const pilesLot = pilesInfosPourLot(e.lot);
   const pilesLigne = pilesLot.length > 0
-    ? `<div style="margin-top:6px;">${pilesLot.map(n => `<span style="display:inline-block; font-weight:800; font-size:1.1rem; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 9px; margin-right:6px;">P${n}</span>`).join('')}</div>`
+    ? `<div style="margin-top:6px;">${pilesLot.map(pl => `<span class="nav-lien" data-nav-pile="${pl.id}" style="display:inline-block; font-weight:800; font-size:1.1rem; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 9px; margin-right:6px;">P${pl.numero}</span>`).join('')}</div>`
     : '';
   return `
     <div style="border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px;">
-      <div style="font-weight:700;">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')} — Lot ${e.lot || '—'}</div>
+      <div style="font-weight:700;">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')} — Lot ${e.lot ? `<span class="nav-lien" data-nav-lot="${encodeURIComponent(e.lot)}">${String(e.lot).replace(/</g,'&lt;')}</span>` : '—'}</div>
       <div class="hint" style="margin-top:2px;">Lait transformé : ${fmt(e.transforme)} L${isPureBrebis ? ` · Brebis : ${fmt(e.brebis,0)}${e.nbTraites !== null && e.nbTraites !== undefined ? ` · Traites : ${fmt(e.nbTraites,0)}` : ''}` : ''}</div>
       <div style="margin-top:6px;">${fromageLignes}</div>
       ${pilesLigne}
@@ -6391,7 +6448,7 @@ function renderProdCalendar(){
 function renderLotTrace(){
   const holder = document.getElementById('lotTraceHolder');
   const raw = document.getElementById('lotSearchInput').value || '';
-  const terms = raw.split(/[,\s]+/).map(t => t.trim().toLowerCase()).filter(Boolean);
+  const terms = [...raw.matchAll(/"([^"]+)"|([^,\s]+)/g)].map(m => (m[1] || m[2]).trim().toLowerCase()).filter(Boolean);
   if(terms.length === 0){
     holder.innerHTML = `<div class="empty">Tapez un ou plusieurs numéros de lot (séparés par une virgule ou un espace) pour retrouver leur traçabilité.</div>`;
     return;
