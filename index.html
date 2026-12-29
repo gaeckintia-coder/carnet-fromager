@@ -2946,13 +2946,12 @@ function render(){
       <tr>
         <td data-label="Réalisé par">${(e.responsables && e.responsables.length) ? e.responsables.join(', ') : (e.responsable || '—')}</td>
         <td data-label="Date" class="num">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')}</td>
-        <td data-label="Lot">${lotCellHtml(e)}</td>
+        <td data-label="Lot">${lotCellHtml(e)}${pileCell(e) !== '—' ? `<div style="margin-top:4px;">${pileCell(e)}</div>` : ''}</td>
         ${isPureBrebis ? `<td data-label="Brebis" class="num">${fmt(e.brebis,0)}</td>` : ''}
         ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? `<div class="hint">${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j</div>` : ''}</td>` : ''}
         <td data-label="Lait transformé" class="num">${fmt(e.transforme)}</td>
         ${isPureBrebis ? `<td data-label="Prod. journ. / brebis L" class="num">${prodJour!==null ? fmt(prodJour,3) : '—'}</td>` : ''}
         <td data-label="Fromages">${breakdown}${fromageTotal > 0 ? `<div class="num" style="margin-top:4px; font-weight:600;">Total : ${fmt(fromageTotal,2)} kg</div>` : ''}</td>
-        <td data-label="Pile">${pileCell(e)}</td>
         ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell}</td>` : ''}
         <td data-label="L / grand fromage équiv." class="num">${litresGrandFromage!==null ? fmt(litresGrandFromage,2) : '—'}</td>
         <td data-label="Commentaire">${e.commentaire ? `<strong style="color:var(--pepper);">${e.commentaire.replace(/</g,'&lt;')}</strong>` : '—'}</td>
@@ -2971,7 +2970,7 @@ function render(){
       <thead>
         <tr>
           <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Brebis</th><th>Traites</th><th>Lait transformé</th><th>Prod. journ. / brebis L</th>
-          <th>Fromages</th><th>Pile</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>L / grand fromage équiv.</th><th>Commentaire</th><th></th>
+          <th>Fromages</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>L / grand fromage équiv.</th><th>Commentaire</th><th></th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
