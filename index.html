@@ -2924,6 +2924,11 @@ function render(){
 
   // Jack 29/12/2026 : pile(s) actuelle(s) du lot dans l'historique (recalculée,
   // jamais stockée ; vide si le lot n'est plus dans une pile).
+  const pileLotPrefix = e => {
+    let ns = [];
+    try{ ns = pilesActuellesPourLot(e.lot); }catch(err){}
+    return ns.length ? `<span style="display:inline-block; font-weight:800; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 8px; margin-right:6px;">Pile ${ns.join(', ')}</span>` : '';
+  };
   const pileCell = e => {
     let ns = [];
     try{ ns = pilesActuellesPourLot(e.lot); }catch(err){}
@@ -2946,7 +2951,7 @@ function render(){
       <tr>
         <td data-label="Réalisé par">${(e.responsables && e.responsables.length) ? e.responsables.join(', ') : (e.responsable || '—')}</td>
         <td data-label="Date" class="num">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')}</td>
-        <td data-label="Lot">${lotCellHtml(e)}${pileCell(e) !== '—' ? `<div style="margin-top:4px;">${pileCell(e)}</div>` : ''}</td>
+        <td data-label="Lot">${pileLotPrefix(e)}${lotCellHtml(e)}</td>
         ${isPureBrebis ? `<td data-label="Brebis" class="num">${fmt(e.brebis,0)}</td>` : ''}
         ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? `<div class="hint">${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j</div>` : ''}</td>` : ''}
         <td data-label="Lait transformé" class="num">${fmt(e.transforme)}</td>
