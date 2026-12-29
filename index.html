@@ -2938,6 +2938,14 @@ function render(){
     const ingredientsCell = (e.ingredientsUtilises && e.ingredientsUtilises.length)
       ? e.ingredientsUtilises.map(iu => `<div>${(iu.nom||iu.key).replace(/</g,'&lt;')}${iu.lot ? ` — lot ${iu.lot.replace ? iu.lot.replace(/</g,'&lt;') : iu.lot}` : ''}</div>`).join('')
       : '—';
+    // Jack 29/12/2026 : « 13 Fromages : Brebis Nature (4,8 kg) » sur une seule
+    // ligne comme « Lot : … » ; plusieurs lignes de moules → une ligne chacune.
+    const lignesFrom = (e.fromages || []).filter(l => l && l.quantite);
+    const typeAff = l => String(l.type || '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/</g,'&lt;') + (String(l.type || '').includes('(') ? '' : ` (${fmt(l.poidsUnitaire,2)} kg)`) + (l.lieu ? ` → ${lieuNom(l.lieu)}` : '');
+    const fromagesLabel = lignesFrom.length === 1 ? `${fmt(lignesFrom[0].quantite,0)} Fromages` : 'Fromages';
+    const fromagesInline = lignesFrom.length === 0 ? '—'
+      : lignesFrom.length === 1 ? typeAff(lignesFrom[0])
+      : lignesFrom.map(l => `<div>${fmt(l.quantite,0)} × ${typeAff(l)}</div>`).join('');
     const pilesInfos = (() => { try{ return pilesInfosPourLot(e.lot); }catch(err){ return []; } })();
     const pilesBadges = pilesInfos.map(pl => `<span class="nav-lien" data-nav-pile="${pl.id}" style="display:inline-block; font-weight:800; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 8px; margin-right:6px;">Pile ${pl.numero}</span>`).join('');
     const lotLien = e.lot ? `<span class="nav-lien" data-nav-lot="${encodeURIComponent(e.lot)}">${lotCellHtml(e)}</span>` : lotCellHtml(e);
@@ -2949,12 +2957,12 @@ function render(){
         <td data-label="Réalisé par" class="histo-cle">${(e.responsables && e.responsables.length) ? e.responsables.join(', ') : (e.responsable || '—')}</td>
         <td data-label="Date" class="num histo-cle">${new Date(e.date+'T00:00:00').toLocaleDateString('fr-FR')}</td>
         <td data-label="Lot" class="histo-cle">${pilesBadges}${lotLien}</td>
-        <td data-label="Fromages" class="histo-cle">${breakdown}</td>
+        <td data-label="${fromagesLabel}" class="histo-cle">${fromagesInline}</td>
         <td data-label="Lait transformé" class="num histo-cle">${fmt(e.transforme)} L</td>
+        ${isPureBrebis ? `<td data-label="Lait / brebis / jour" class="num histo-cle">${prodJour!==null ? fmt(prodJour,2) : '—'}</td>` : ''}
         <td data-label="L / grand fromage équiv." class="num histo-cle">${litresGrandFromage!==null ? fmt(litresGrandFromage,2) : '—'}</td>
         ${isPureBrebis ? `<td data-label="Brebis" class="num">${fmt(e.brebis,0)}</td>` : ''}
         ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? `<div class="hint">${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j</div>` : ''}</td>` : ''}
-        ${isPureBrebis ? `<td data-label="Prod. journ. / brebis L" class="num">${prodJour!==null ? fmt(prodJour,3) : '—'}</td>` : ''}
         <td data-label="Poids total" class="num">${fromageTotal > 0 ? `${fmt(fromageTotal,2)} kg` : '—'}</td>
         ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell2}</td>` : ''}
         <td data-label="Commentaire">${e.commentaire ? `<strong style="color:var(--pepper);">${e.commentaire.replace(/</g,'&lt;')}</strong>` : '—'}</td>
@@ -2972,8 +2980,8 @@ function render(){
     <table>
       <thead>
         <tr>
-          <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Fromages</th><th>Lait transformé</th><th>L / grand fromage équiv.</th>
-          <th>Brebis</th><th>Traites</th><th>Prod. journ. / brebis L</th><th>Poids total</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>Commentaire</th><th></th>
+          <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Fromages</th><th>Lait transformé</th><th>Lait / brebis / jour</th><th>L / grand fromage équiv.</th>
+          <th>Brebis</th><th>Traites</th><th>Poids total</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>Commentaire</th><th></th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
