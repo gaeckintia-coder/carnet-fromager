@@ -2973,10 +2973,9 @@ function render(){
         <td data-label="Lot" class="histo-cle">${pilesBadges}${lotLien}</td>
         <td data-label="" class="histo-cle"><span style="display:inline-block; min-width:120px; color:var(--pasture);">${fromagesLabel}</span>${fromagesInline}</td>
         <td data-label="Lait transformé" class="num histo-cle">${fmt(e.transforme)} L</td>
-        ${isPureBrebis ? `<td data-label="Lait / brebis / jour" class="num histo-cle">${prodJour!==null ? fmt(prodJour,2) : '—'}</td>` : ''}
         <td data-label="L / grand fromage équiv." class="num histo-cle">${litresGrandFromage!==null ? fmt(litresGrandFromage,2) : '—'}</td>
-        ${isPureBrebis ? `<td data-label="Brebis" class="num">${fmt(e.brebis,0)}</td>` : ''}
-        ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? `<div class="hint">${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j</div>` : ''}</td>` : ''}
+        ${isPureBrebis ? `<td data-label="Brebis" class="num">${fmt(e.brebis,0)}${prodJour!==null ? `<span style="margin-left:14px; white-space:nowrap;"><strong>L/JR/BR :</strong> <strong>${fmt(prodJour,2)}</strong></span>` : ''}</td>` : ''}
+        ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? ` <span class="hint" style="margin-left:8px;">(${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j)</span>` : ''}</td>` : ''}
         <td data-label="Poids total" class="num">${fromageTotal > 0 ? `${fmt(fromageTotal,2)} kg` : '—'}</td>
         ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell2}</td>` : ''}
         <td data-label="Commentaire">${e.commentaire ? `<strong style="color:var(--pepper);">${e.commentaire.replace(/</g,'&lt;')}</strong>` : '—'}</td>
@@ -2994,7 +2993,7 @@ function render(){
     <table>
       <thead>
         <tr>
-          <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Fromages</th><th>Lait transformé</th><th>Lait / brebis / jour</th><th>L / grand fromage équiv.</th>
+          <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Fromages</th><th>Lait transformé</th><th>L / grand fromage équiv.</th>
           <th>Brebis</th><th>Traites</th><th>Poids total</th>${showIngredientsCol ? '<th>Ingrédients</th>' : ''}<th>Commentaire</th><th></th>
         </tr>
       </thead>
