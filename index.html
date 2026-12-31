@@ -435,6 +435,7 @@
     table{box-shadow:none; border-radius:0;}
     tr{background:var(--white); border-radius:var(--radius-sm); box-shadow:var(--shadow-sm); padding:10px 4px; margin-bottom:10px;}
     td{border:none; padding:4px 12px;}
+    .histo-table tr{border:2px solid var(--pasture); margin-bottom:24px; padding:12px 4px;}
     td::before{content: attr(data-label) ": "; font-weight:700; color:var(--pasture); display:inline-block; min-width:120px;}
     td[data-label=""]::before{content:none;}
 
@@ -2989,7 +2990,7 @@ function render(){
       <span class="hint">Page ${historyPage+1} / ${totalPages} (${filtered.length} fabrication${filtered.length>1?'s':''})</span>
       <button type="button" class="ghost" style="border:1px solid var(--line);" onclick="changeHistoryPage(1)" ${historyPage>=totalPages-1?'disabled':''}>Suivant ›</button>
     </div>
-    <table>
+    <table class="histo-table">
       <thead>
         <tr>
           <th>Réalisé par</th><th>Date</th><th>Lot</th><th>Fromages</th><th>Lait transformé</th><th>L / grand fromage équiv.</th>
