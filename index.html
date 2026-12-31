@@ -2959,7 +2959,7 @@ function render(){
     const fromagesLabel = lignesFrom.length === 1 ? `<span style="font-weight:900; font-size:1.35em; color:var(--ink);">${fmt(lignesFrom[0].quantite,0)}</span> Fromages : ` : 'Fromages : ';
     const fromagesInline = lignesFrom.length === 0 ? '—'
       : lignesFrom.length === 1 ? typeAff(lignesFrom[0])
-      : lignesFrom.map(l => `<div>${fmt(l.quantite,0)} × ${typeAff(l)}</div>`).join('');
+      : `<span style="display:inline-block; vertical-align:top;">${lignesFrom.map(l => `<div>${fmt(l.quantite,0)} × ${typeAff(l)}</div>`).join('')}</span>`;
     const pilesInfos = (() => { try{ return pilesInfosPourLot(e.lot); }catch(err){ return []; } })();
     const pilesBadges = pilesInfos.map(pl => `<span class="nav-lien" data-nav-pile="${pl.id}" style="display:inline-block; font-weight:800; color:var(--pasture); background:#eef3ea; border-radius:6px; padding:2px 8px; margin-right:6px;">Pile ${pl.numero}</span>`).join('');
     const lotLien = e.lot ? `<span class="nav-lien" data-nav-lot="${encodeURIComponent(e.lot)}">${lotCellHtml(e)}</span>` : lotCellHtml(e);
