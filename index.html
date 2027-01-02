@@ -9516,7 +9516,7 @@ document.addEventListener('click',function(e){ if(!e.target||e.target.id!=='carn
 // Marge de règle (PLAN_M, en cm) : vide avant le 0 de la règle, posée contre la grille. Tous les chiffres affichés
 // sont la lecture à faire sur la règle = distance réelle − marge. Réglée une fois, gardée dans le téléphone.
 function planLu(x){ return planF1(Math.max(0, x - PLAN_M)); }
-var PLAN_L_DEF = 79.5, PLAN_W_DEF = 74, PLAN_NMIN = 12, PLAN_NMAX = 28, PLAN_L = PLAN_L_DEF, PLAN_W = PLAN_W_DEF, PLAN_M = 0, PLAN_GROS1 = true;
+var PLAN_L_DEF = 79.5, PLAN_W_DEF = 74, PLAN_NMIN = 12, PLAN_NMAX = 28, PLAN_L = PLAN_L_DEF, PLAN_W = PLAN_W_DEF, PLAN_M = 0;
 // Clé en « brebis: » : elle suit la synchronisation du carnet (Données en ligne) entre les téléphones, comme les autres enregistrements.
 var PLAN_CLE = 'brebis:planCaille';
 try{
@@ -9527,9 +9527,8 @@ try{
   if(_pd && _pd.L >= 50 && _pd.L <= 90) PLAN_L = _pd.L;
   if(_pd && _pd.W >= 50 && _pd.W <= 90) PLAN_W = _pd.W;
   if(_pd && _pd.M >= 0 && _pd.M <= 3) PLAN_M = _pd.M;
-  if(_pd && typeof _pd.G === 'boolean') PLAN_GROS1 = _pd.G;
 }catch(e){}
-function planSauveDims(){ try{ localStorage.setItem(PLAN_CLE, JSON.stringify({ L: PLAN_L, W: PLAN_W, M: PLAN_M, G: PLAN_GROS1 })); }catch(e){} }
+function planSauveDims(){ try{ localStorage.setItem(PLAN_CLE, JSON.stringify({ L: PLAN_L, W: PLAN_W, M: PLAN_M })); }catch(e){} }
 function planBandes(N){
   var best = null;
   for(var kmin = 3; kmin <= 8; kmin++){
@@ -9559,10 +9558,16 @@ function planF1(x){
   return (Math.floor(v * 10 + 0.5 + 1e-7) / 10).toFixed(1).replace('.', ',');
 }
 // Toutes les lignes et valeurs d'un plan (y mesuré en cm depuis le côté 1, x depuis la grille de gauche).
+// Jack 02/01/2027 : le sens des rangées est choisi tout seul, pour que la position 1 puisse tracer le plus de coupes dès le départ
+// (voir planDonneesSens : « retour » = verticales de la position 1 qui doivent attendre une horizontale mesurée depuis la position 2).
+// À égalité, les rangées qui ont le plus de cases sont côté 1. Plus de réglage : le calcul suit aussi les dimensions saisies.
 function planDonnees(N){
+  var a = planDonneesSens(N, true), b = planDonneesSens(N, false);
+  return b.retour < a.retour ? b : a;
+}
+function planDonneesSens(N, gros1){
   var ks = planBandes(N);
-  // Jack 02/01/2027 : par défaut les rangées qui ont le plus de cases (fromages) sont côté 1, les plus petites côté 2 ; réglable.
-  if(PLAN_GROS1) ks = ks.slice().reverse();
+  if(gros1) ks = ks.slice().reverse();
   var hs = ks.map(function(k){ return planR2(PLAN_W * k / N); });
   var somme = 0; for(var i = 0; i < hs.length - 1; i++) somme += hs[i];
   hs[hs.length - 1] = planR2(PLAN_W - somme);
@@ -9593,7 +9598,12 @@ function planDonnees(N){
       else vert.push({ x: j * PLAN_L / g.k, ya: g.ya, yb: g.yb, yc: g.yb - g.hB / 2, rot: true, txt: planLu(PLAN_L - pos) });
     }
   });
-  return { ks: ks, bandes: bandes, horiz: horiz, vert: vert };
+  var retour = 0;
+  groupes.forEach(function(g){
+    var attend = (g.ya > PLAN_W / 2 + 1e-9) || (g.yb > PLAN_W / 2 + 1e-9 && g.yb < PLAN_W - 1e-9);
+    if(attend) for(var j = 1; j < g.k; j++) if(j * PLAN_L / g.k <= PLAN_L / 2 + 1e-9) retour++;
+  });
+  return { ks: ks, bandes: bandes, horiz: horiz, vert: vert, retour: retour };
 }
 function planSvg(N){
   var d = planDonnees(N), L = PLAN_L, W = PLAN_W, s = '';
@@ -9645,7 +9655,8 @@ function planLayout(){
 function planRedessine(note){
   var st = planOv.firstChild;
   st.querySelector('.plan-n').textContent = planN;
-  st.querySelector('.plan-note').textContent = note || '';
+  var ret = planDonnees(planN).retour;
+  st.querySelector('.plan-note').textContent = (note ? note + ' · ' : '') + (ret > 0 ? '⚠ retour en position 1 nécessaire' : '');
   st.querySelector('.plan-dessin').innerHTML = planSvg(planN);
   st.querySelector('.plan-moins').disabled = planN <= PLAN_NMIN;
   st.querySelector('.plan-plus').disabled = planN >= PLAN_NMAX;
@@ -9682,7 +9693,6 @@ function planOuvre(N, note){
           '<div style="flex:1; min-width:0; font-size:0.66rem; color:#66716B; line-height:1.1;">Larg. (cm)<input type="number" class="plan-dw" step="0.1" min="50" max="90" inputmode="decimal" style="width:100%; height:32px; font-size:1rem; padding:2px 4px; border:1px solid #E3DDCC; border-radius:6px; background:#fff; color:#22261E;"></div>' +
         '</div>' +
         '<div style="font-size:0.66rem; color:#66716B; line-height:1.1;">Marge de la règle avant le 0 (cm)<input type="number" class="plan-dm" step="0.1" min="0" max="3" inputmode="decimal" style="width:100%; height:32px; font-size:1rem; padding:2px 4px; border:1px solid #E3DDCC; border-radius:6px; background:#fff; color:#22261E;"></div>' +
-        '<button type="button" class="plan-ordre" style="background:transparent; border:1px solid #3D5540; color:#223225; border-radius:8px; font-size:0.78rem; padding:6px 8px; text-align:left; line-height:1.15;"></button>' +
         '<button type="button" class="plan-defaut" style="background:transparent; border:none; color:#66716B; font-size:0.72rem; text-decoration:underline; padding:0; text-align:left;">↺ remettre ' + PLAN_L_DEF.toString().replace('.', ',') + ' × ' + PLAN_W_DEF + '</button>' +
         '<button type="button" class="plan-flip" style="' + bt + ' background:transparent; color:#223225; border:1px solid #223225; font-size:0.9rem;">⟲ 180°</button>' +
       '</div>' +
@@ -9700,9 +9710,7 @@ function planOuvre(N, note){
   st.querySelector('.plan-plus').onclick = function(){ if(planN < PLAN_NMAX){ planN++; planRedessine(''); } };
   var dl = st.querySelector('.plan-dl'), dw = st.querySelector('.plan-dw');
   var dm = st.querySelector('.plan-dm');
-  var bo = st.querySelector('.plan-ordre');
-  var afficheDims = function(){ dl.value = PLAN_L; dw.value = PLAN_W; dm.value = PLAN_M; bo.textContent = '↕ Rangées avec le plus de fromages : côté ' + (PLAN_GROS1 ? '1' : '2') + ' (appuyer pour inverser)'; };
-  bo.onclick = function(){ PLAN_GROS1 = !PLAN_GROS1; afficheDims(); planSauveDims(); planRedessine(''); };
+  var afficheDims = function(){ dl.value = PLAN_L; dw.value = PLAN_W; dm.value = PLAN_M; };
   var appliqueDims = function(){
     var l = parseFloat(String(dl.value).replace(',', '.')), w = parseFloat(String(dw.value).replace(',', '.'));
     if(l >= 50 && l <= 90) PLAN_L = l;
