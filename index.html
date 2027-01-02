@@ -9604,14 +9604,19 @@ function planSvg(N){
   };
   var etiq = function(x, y, t, size, rot){
     var w = t.length * size * 0.62 + 1.6;
-    return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#F7F1DE"/>' + txt(x, y, t, size, rot);
+    return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#FFFFFF" fill-opacity="0.85"/>' + txt(x, y, t, size, rot);
   };
   // Cuve oblongue vue de dessus (dessin schématique, pas à l'échelle pour les bouts) : longs côtés épais = positions 1 et 2,
   // bouts arrondis au-delà des grilles. Le bloc de caillé est entre les deux grilles.
   var T = 5.5, EXT = 20;
   s += '<rect x="' + (-EXT - T) + '" y="' + (-T) + '" width="' + (L + 2 * EXT + 2 * T) + '" height="' + (W + 2 * T) + '" rx="26" fill="#59636A" stroke="#1E2428" stroke-width="0.8"/>';
-  s += '<rect x="' + (-EXT) + '" y="0" width="' + (L + 2 * EXT) + '" height="' + W + '" rx="18" fill="#E9EEF0" stroke="#1E2428" stroke-width="0.6"/>';
-  s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="#F7F1DE"/>';
+  s += '<rect x="' + (-EXT) + '" y="0" width="' + (L + 2 * EXT) + '" height="' + W + '" rx="18" fill="#F6EDB0" stroke="#1E2428" stroke-width="0.6"/>';
+  // Jack 02/01/2027 : caillé blanc granuleux (deux trames de petits grains), bouts de cuve en petit-lait jaune clair.
+  s += '<defs><pattern id="plGrain1" width="3.1" height="2.9" patternUnits="userSpaceOnUse"><circle cx="0.6" cy="0.7" r="0.32" fill="#D9D4C3"/><circle cx="2.0" cy="1.5" r="0.26" fill="#E6E1D0"/><circle cx="1.2" cy="2.4" r="0.22" fill="#CFC9B5"/></pattern>' +
+       '<pattern id="plGrain2" width="4.3" height="4.7" patternUnits="userSpaceOnUse"><circle cx="3.1" cy="0.9" r="0.36" fill="#DDD8C7"/><circle cx="1.0" cy="3.3" r="0.3" fill="#D3CDB9"/><circle cx="3.6" cy="3.9" r="0.2" fill="#E9E5D6"/></pattern></defs>';
+  s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="#FFFFFF"/>';
+  s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="url(#plGrain1)"/>';
+  s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="url(#plGrain2)"/>';
   d.bandes.forEach(function(b, i){
     for(var j = 1; j < b.k; j++) s += '<line x1="' + (j * L / b.k) + '" y1="' + Y(b.ya) + '" x2="' + (j * L / b.k) + '" y2="' + Y(b.yb) + '" stroke="#000" stroke-width="0.5"/>';
     if(i > 0) s += '<line x1="0" y1="' + Y(b.ya) + '" x2="' + L + '" y2="' + Y(b.ya) + '" stroke="#000" stroke-width="0.5"/>';
