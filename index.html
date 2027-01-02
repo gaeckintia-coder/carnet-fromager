@@ -677,6 +677,8 @@
       <div class="fab-lab"><div>Fromages produits</div><input type="text" id="precoNbre" readonly class="fab-preco-nb" tabindex="-1"></div>
       <div id="fromageLines"></div>
       <div class="fromage-subtotal" id="fromageSubtotal"></div>
+      <!-- Jack 02/01/2027 : plan de découpe du caillé, affiché comme le plan de la cuve -->
+      <button type="button" id="planCailleBtn" style="width:100%; background:transparent; color:var(--pasture); border:1px solid var(--pasture); padding:12px 14px; font-size:0.95rem; margin:10px 0 4px;">📐 Plan de découpe du caillé</button>
     </div>
 
     <div style="margin-bottom:14px;">
@@ -9499,6 +9501,157 @@ document.addEventListener('click',function(e){ if(!e.target||e.target.id!=='carn
   window.bkCheckC=bkCheckC;
   bkCheckC();
 })();
+</script>
+
+<script>
+// ===== Plan de découpe du caillé (Jack 02/01/2027) =====
+// Plan d'une fabrication : bloc de caillé de 81 × 74 cm (grande grille de prépressage), cases de même surface.
+// Position 1 = côté fromager, en bas ; position 2 = en face, en haut, chiffres tournés de 180°.
+// Le plan est dessiné déjà tourné de 90° (comme si le téléphone était couché, haut à gauche) ;
+// si le téléphone passe de lui-même à l'horizontale, il n'est plus tourné.
+// Valeurs : horizontales depuis le bord de leur côté ; verticales : moitié gauche depuis la grille de gauche
+// (position 1, chiffres à l'endroit), moitié droite depuis la grille de droite (position 2, chiffres tournés).
+var PLAN_L = 81, PLAN_W = 74, PLAN_NMIN = 16, PLAN_NMAX = 28;
+function planBandes(N){
+  var best = null;
+  for(var kmin = 3; kmin <= 8; kmin++){
+    [kmin, kmin + 1].forEach(function(kmax){
+      for(var b = 0; b <= Math.floor(N / kmax); b++){
+        var r = N - b * kmax;
+        if(r < 0 || r % kmin) continue;
+        var a = r / kmin;
+        if(a + b === 0) continue;
+        if(kmin === kmax && b && a) continue;
+        var ks = [], i;
+        for(i = 0; i < a; i++) ks.push(kmin);
+        for(i = 0; i < b; i++) ks.push(kmax);
+        var sc = 0;
+        ks.forEach(function(k){ sc += k * Math.abs(Math.log((PLAN_L / k) / (PLAN_W * k / N))); });
+        sc /= N;
+        var key = [Math.round(sc * 1e6) / 1e6, ks.length];
+        if(best === null || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { key: key, ks: ks };
+      }
+    });
+  }
+  return best.ks;
+}
+function planR2(x){ return Math.round(x * 100) / 100; }
+function planF1(x){
+  var v = Math.round(x * 1e6) / 1e6;
+  return (Math.floor(v * 10 + 0.5 + 1e-7) / 10).toFixed(1).replace('.', ',');
+}
+// Toutes les lignes et valeurs d'un plan (y mesuré en cm depuis le côté 1, x depuis la grille de gauche).
+function planDonnees(N){
+  var ks = planBandes(N);
+  var hs = ks.map(function(k){ return planR2(PLAN_W * k / N); });
+  var somme = 0; for(var i = 0; i < hs.length - 1; i++) somme += hs[i];
+  hs[hs.length - 1] = planR2(PLAN_W - somme);
+  var ycum = 0, bandes = [], horiz = [], vert = [];
+  ks.forEach(function(k, idx){
+    var h = hs[idx], ya = ycum, yb = planR2(ycum + h);
+    bandes.push({ k: k, ya: ya, yb: yb });
+    if(idx > 0){
+      var cote2 = ya > PLAN_W / 2 + 1e-9;
+      horiz.push({ y: ya, cote2: cote2, txt: planF1(cote2 ? PLAN_W - ya : ya) });
+    }
+    var wc = PLAN_L / k;
+    for(var j = 1; j < k; j++){
+      var pos = j * wc;
+      if(pos <= PLAN_L / 2 + 1e-9) vert.push({ x: j * PLAN_L / k, ya: ya, yb: yb, rot: false, txt: planF1(pos) });
+      else vert.push({ x: j * PLAN_L / k, ya: ya, yb: yb, rot: true, txt: planF1(PLAN_L - pos) });
+    }
+    ycum = yb;
+  });
+  return { ks: ks, bandes: bandes, horiz: horiz, vert: vert };
+}
+function planSvg(N){
+  var d = planDonnees(N), L = PLAN_L, W = PLAN_W, s = '';
+  var Y = function(y){ return W - y; };          // côté 1 en bas
+  var txt = function(x, y, t, size, rot, anchor){
+    return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="700" text-anchor="' + (anchor || 'middle') + '" dy=".35em" fill="#000"' +
+      (rot ? ' transform="rotate(180 ' + x + ' ' + y + ')"' : '') + '>' + t + '</text>';
+  };
+  var etiq = function(x, y, t, size, rot){
+    var w = t.length * size * 0.62 + 1.6;
+    return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#F7F1DE"/>' + txt(x, y, t, size, rot);
+  };
+  s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="#F7F1DE"/>';
+  d.bandes.forEach(function(b, i){
+    for(var j = 1; j < b.k; j++) s += '<line x1="' + (j * L / b.k) + '" y1="' + Y(b.ya) + '" x2="' + (j * L / b.k) + '" y2="' + Y(b.yb) + '" stroke="#000" stroke-width="0.5"/>';
+    if(i > 0) s += '<line x1="0" y1="' + Y(b.ya) + '" x2="' + L + '" y2="' + Y(b.ya) + '" stroke="#000" stroke-width="0.5"/>';
+  });
+  s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="none" stroke="#000" stroke-width="1.1"/>';
+  [0, W].forEach(function(y){ s += '<line x1="-5" y1="' + y + '" x2="' + (L + 5) + '" y2="' + y + '" stroke="#000" stroke-width="0.9"/>'; });
+  [0, L].forEach(function(x){ [-0.8, 0.8].forEach(function(dx){ s += '<line x1="' + (x + dx) + '" y1="-2" x2="' + (x + dx) + '" y2="' + (W + 2) + '" stroke="#000" stroke-width="0.5"/>'; }); });
+  d.horiz.forEach(function(h){
+    s += txt(h.cote2 ? L + 10 : -10, Y(h.y), h.txt, 6.5, h.cote2);
+  });
+  d.vert.forEach(function(v){
+    s += v.rot ? etiq(v.x, Y(v.yb) + 3.4, v.txt, 5, true) : etiq(v.x, Y(v.ya) - 3.4, v.txt, 5, false);
+  });
+  s += txt(L / 2, W + 6.5, 'POSITION 1 · fromager', 5.5, false);
+  s += txt(L / 2, -6.5, 'POSITION 2', 5.5, true);
+  return '<svg viewBox="-22 -11 125 96" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">' + s + '</svg>';
+}
+var planOv = null, planN = 16, planFlip = false;
+function planLayout(){
+  if(!planOv) return;
+  var st = planOv.firstChild, w = window.innerWidth, h = window.innerHeight;
+  st.style.position = 'absolute'; st.style.transformOrigin = '0 0';
+  if(w > h){ st.style.width = w + 'px'; st.style.height = h + 'px'; st.style.left = '0'; st.style.top = '0'; st.style.transform = 'none'; }
+  else if(!planFlip){ st.style.width = h + 'px'; st.style.height = w + 'px'; st.style.left = w + 'px'; st.style.top = '0'; st.style.transform = 'rotate(90deg)'; }
+  else { st.style.width = h + 'px'; st.style.height = w + 'px'; st.style.left = '0'; st.style.top = h + 'px'; st.style.transform = 'rotate(-90deg)'; }
+}
+function planRedessine(note){
+  var st = planOv.firstChild;
+  st.querySelector('.plan-n').textContent = planN;
+  st.querySelector('.plan-note').textContent = note || '';
+  st.querySelector('.plan-dessin').innerHTML = planSvg(planN);
+  st.querySelector('.plan-moins').disabled = planN <= PLAN_NMIN;
+  st.querySelector('.plan-plus').disabled = planN >= PLAN_NMAX;
+}
+function planFerme(){
+  if(!planOv) return;
+  window.removeEventListener('resize', planLayout);
+  planOv.remove(); planOv = null; document.body.style.overflow = '';
+}
+function planOuvre(N, note){
+  planFerme();
+  planN = Math.max(PLAN_NMIN, Math.min(PLAN_NMAX, N || PLAN_NMIN));
+  var bt = 'border:none; color:#fff; font-size:1.1rem; font-weight:700; border-radius:9px; height:40px;';
+  planOv = document.createElement('div');
+  planOv.id = 'planOverlay';
+  planOv.style.cssText = 'position:fixed; inset:0; z-index:99999; background:#F6F2E8; overflow:hidden;';
+  planOv.innerHTML =
+    '<div style="display:flex; flex-direction:row; background:#F6F2E8;">' +
+      '<div style="flex:0 0 118px; display:flex; flex-direction:column; gap:8px; padding:8px;">' +
+        '<button type="button" class="plan-retour" style="' + bt + ' background:#B25A34;">← Retour</button>' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">' +
+          '<button type="button" class="plan-moins" style="' + bt + ' background:#3D5540; width:34px;">−</button>' +
+          '<div style="text-align:center; line-height:1;"><div class="plan-n" style="font-size:1.6rem; font-weight:800;"></div><div style="font-size:0.66rem; color:#66716B;">fromages</div></div>' +
+          '<button type="button" class="plan-plus" style="' + bt + ' background:#3D5540; width:34px;">+</button>' +
+        '</div>' +
+        '<div class="plan-note" style="font-size:0.74rem; color:#832530; line-height:1.15;"></div>' +
+        '<button type="button" class="plan-flip" style="' + bt + ' background:transparent; color:#223225; border:1px solid #223225; margin-top:auto; font-size:0.9rem;">⟲ 180°</button>' +
+      '</div>' +
+      '<div class="plan-dessin" style="flex:1 1 auto; min-width:0;"></div>' +
+    '</div>';
+  document.body.appendChild(planOv);
+  document.body.style.overflow = 'hidden';
+  var st = planOv.firstChild;
+  st.querySelector('.plan-retour').onclick = planFerme;
+  st.querySelector('.plan-moins').onclick = function(){ if(planN > PLAN_NMIN){ planN--; planRedessine(''); } };
+  st.querySelector('.plan-plus').onclick = function(){ if(planN < PLAN_NMAX){ planN++; planRedessine(''); } };
+  st.querySelector('.plan-flip').onclick = function(){ planFlip = !planFlip; planLayout(); };
+  window.addEventListener('resize', planLayout);
+  planLayout(); planRedessine(note);
+}
+document.getElementById('planCailleBtn').addEventListener('click', function(){
+  var el = document.getElementById('qte_cat_0'), n = el ? parseInt(el.value, 10) : NaN, note = '';
+  if(isNaN(n)) note = 'Aucun nombre saisi : choisis avec − et +';
+  else if(n < PLAN_NMIN || n > PLAN_NMAX) note = 'Pas de plan pour ' + n + ' (de ' + PLAN_NMIN + ' à ' + PLAN_NMAX + ')';
+  planOuvre(isNaN(n) ? PLAN_NMIN : n, note);
+});
 </script>
 </body>
 </html>
