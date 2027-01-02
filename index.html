@@ -9617,8 +9617,8 @@ function planSvg(N){
     return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="700" text-anchor="' + (anchor || 'middle') + '" dy=".35em" fill="' + (col || '#000') + '"' +
       (rot ? ' transform="rotate(180 ' + x + ' ' + y + ')"' : '') + '>' + t + '</text>';
   };
-  // Jack 02/01/2027 (essai) : vert = tracé depuis la position 1 ; rouge = tracé depuis la position 2.
-  var C1 = '#0C9A2B', C2 = '#E0130E';
+  // Jack 02/01/2027 (essai) : noir = tracé depuis la position 1 ; rouge = tracé depuis la position 2.
+  var C1 = '#000', C2 = '#E0130E';
   var etiq = function(x, y, t, size, rot){
     var w = t.length * size * 0.62 + 1.6;
     return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#FFFFFF" fill-opacity="0.85"/>' + txt(x, y, t, size, rot, null, rot ? C2 : C1);
