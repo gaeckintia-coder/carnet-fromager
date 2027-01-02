@@ -9505,13 +9505,21 @@ document.addEventListener('click',function(e){ if(!e.target||e.target.id!=='carn
 
 <script>
 // ===== Plan de découpe du caillé (Jack 02/01/2027) =====
-// Plan d'une fabrication : bloc de caillé de 81 × 74 cm (grande grille de prépressage), cases de même surface.
+// Plan d'une fabrication : bloc de caillé de 79,5 × 74 cm par défaut (grande grille de prépressage), cases de même surface.
 // Position 1 = côté fromager, en bas ; position 2 = en face, en haut, chiffres tournés de 180°.
 // Le plan est dessiné déjà tourné de 90° (comme si le téléphone était couché, haut à gauche) ;
 // si le téléphone passe de lui-même à l'horizontale, il n'est plus tourné.
 // Valeurs : horizontales depuis le bord de leur côté ; verticales : moitié gauche depuis la grille de gauche
 // (position 1, chiffres à l'endroit), moitié droite depuis la grille de droite (position 2, chiffres tournés).
-var PLAN_L = 81, PLAN_W = 74, PLAN_NMIN = 16, PLAN_NMAX = 28;
+// Jack 02/01/2027 : la plaque fait 80 ; on part sur 79,5 (un peu moins de coupe aux bords, un peu plus de surface au milieu).
+// Longueur et largeur sont modifiables dans l'écran du plan (gardées dans le téléphone).
+var PLAN_L_DEF = 79.5, PLAN_W_DEF = 74, PLAN_NMIN = 16, PLAN_NMAX = 28, PLAN_L = PLAN_L_DEF, PLAN_W = PLAN_W_DEF;
+try{
+  var _pd = JSON.parse(localStorage.getItem('planCaille_dims') || 'null');
+  if(_pd && _pd.L >= 50 && _pd.L <= 90) PLAN_L = _pd.L;
+  if(_pd && _pd.W >= 50 && _pd.W <= 90) PLAN_W = _pd.W;
+}catch(e){}
+function planSauveDims(){ try{ localStorage.setItem('planCaille_dims', JSON.stringify({ L: PLAN_L, W: PLAN_W })); }catch(e){} }
 function planBandes(N){
   var best = null;
   for(var kmin = 3; kmin <= 8; kmin++){
@@ -9591,7 +9599,7 @@ function planSvg(N){
   });
   s += txt(L / 2, W + 6.5, 'POSITION 1 · fromager', 5.5, false);
   s += txt(L / 2, -6.5, 'POSITION 2', 5.5, true);
-  return '<svg viewBox="-22 -11 125 96" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">' + s + '</svg>';
+  return '<svg viewBox="-22 -11 ' + (L + 44) + ' ' + (W + 22) + '" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">' + s + '</svg>';
 }
 var planOv = null, planN = 16, planFlip = false;
 function planLayout(){
@@ -9632,6 +9640,9 @@ function planOuvre(N, note){
           '<button type="button" class="plan-plus" style="' + bt + ' background:#3D5540; width:34px;">+</button>' +
         '</div>' +
         '<div class="plan-note" style="font-size:0.74rem; color:#832530; line-height:1.15;"></div>' +
+        '<div style="font-size:0.7rem; color:#66716B; line-height:1.1;">Longueur (cm)<input type="number" class="plan-dl" step="0.1" min="50" max="90" inputmode="decimal" style="width:100%; height:32px; font-size:1rem; padding:2px 6px; border:1px solid #E3DDCC; border-radius:6px; background:#fff; color:#22261E;"></div>' +
+        '<div style="font-size:0.7rem; color:#66716B; line-height:1.1;">Largeur (cm)<input type="number" class="plan-dw" step="0.1" min="50" max="90" inputmode="decimal" style="width:100%; height:32px; font-size:1rem; padding:2px 6px; border:1px solid #E3DDCC; border-radius:6px; background:#fff; color:#22261E;"></div>' +
+        '<button type="button" class="plan-defaut" style="background:transparent; border:none; color:#66716B; font-size:0.72rem; text-decoration:underline; padding:0; text-align:left;">↺ remettre ' + PLAN_L_DEF.toString().replace('.', ',') + ' × ' + PLAN_W_DEF + '</button>' +
         '<button type="button" class="plan-flip" style="' + bt + ' background:transparent; color:#223225; border:1px solid #223225; margin-top:auto; font-size:0.9rem;">⟲ 180°</button>' +
       '</div>' +
       '<div class="plan-dessin" style="flex:1 1 auto; min-width:0;"></div>' +
@@ -9642,6 +9653,17 @@ function planOuvre(N, note){
   st.querySelector('.plan-retour').onclick = planFerme;
   st.querySelector('.plan-moins').onclick = function(){ if(planN > PLAN_NMIN){ planN--; planRedessine(''); } };
   st.querySelector('.plan-plus').onclick = function(){ if(planN < PLAN_NMAX){ planN++; planRedessine(''); } };
+  var dl = st.querySelector('.plan-dl'), dw = st.querySelector('.plan-dw');
+  var afficheDims = function(){ dl.value = PLAN_L; dw.value = PLAN_W; };
+  var appliqueDims = function(){
+    var l = parseFloat(String(dl.value).replace(',', '.')), w = parseFloat(String(dw.value).replace(',', '.'));
+    if(l >= 50 && l <= 90) PLAN_L = l;
+    if(w >= 50 && w <= 90) PLAN_W = w;
+    afficheDims(); planSauveDims(); planRedessine('');
+  };
+  dl.onchange = appliqueDims; dw.onchange = appliqueDims;
+  st.querySelector('.plan-defaut').onclick = function(){ PLAN_L = PLAN_L_DEF; PLAN_W = PLAN_W_DEF; afficheDims(); planSauveDims(); planRedessine(''); };
+  afficheDims();
   st.querySelector('.plan-flip').onclick = function(){ planFlip = !planFlip; planLayout(); };
   window.addEventListener('resize', planLayout);
   planLayout(); planRedessine(note);
