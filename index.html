@@ -2981,7 +2981,7 @@ function render(){
         ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? ` <span class="hint" style="margin-left:8px;">(${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j)</span>` : ''}</td>` : ''}
         ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell2}</td>` : ''}
         <td data-label="Commentaire">${e.commentaire ? `<strong style="color:var(--pepper);">${e.commentaire.replace(/</g,'&lt;')}</strong>` : '—'}</td>
-        <td data-label=""><button class="ghost" onclick="startEdit('${e.id}')">Modifier</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="deleteEntry('${e.id}')">Supprimer</button></td>
+        <td data-label=""><button class="ghost" onclick="planDepuisHistorique('${e.id}')">📐 Découpe</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="startEdit('${e.id}')">Modifier</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="deleteEntry('${e.id}')">Supprimer</button></td>
       </tr>
     `;
   }).join('');
@@ -9667,6 +9667,24 @@ function planOuvre(N, note){
   st.querySelector('.plan-flip').onclick = function(){ planFlip = !planFlip; planLayout(); };
   window.addEventListener('resize', planLayout);
   planLayout(); planRedessine(note);
+}
+// Depuis l'historique : plan de la fabrication déjà saisie (nombre du moule principal, sinon de la première ligne).
+function planDepuisHistorique(id){
+  var e = null;
+  for(var i = 0; i < entries.length; i++) if(entries[i].id === id) e = entries[i];
+  var n = NaN, lignes = e && e.fromages ? e.fromages.filter(function(l){ return l && l.quantite; }) : [];
+  if(e && lignes.length){
+    var cat = findCategory(e.categoryKey), ligne = lignes[0];
+    if(cat && cat.moules && cat.moules.length){
+      var lib = categoryMouleLabel(cat, cat.moules[0], 0);
+      for(var j = 0; j < lignes.length; j++) if(lignes[j].type === lib) ligne = lignes[j];
+    }
+    n = parseInt(ligne.quantite, 10);
+  }
+  var note = '';
+  if(isNaN(n)) note = 'Aucun nombre de fromages : choisis avec − et +';
+  else if(n < PLAN_NMIN || n > PLAN_NMAX) note = 'Pas de plan pour ' + n + ' (de ' + PLAN_NMIN + ' à ' + PLAN_NMAX + ')';
+  planOuvre(isNaN(n) ? PLAN_NMIN : n, note);
 }
 document.getElementById('planCailleBtn').addEventListener('click', function(){
   var el = document.getElementById('qte_cat_0'), n = el ? parseInt(el.value, 10) : NaN, note = '';
