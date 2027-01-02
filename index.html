@@ -9569,19 +9569,20 @@ function planDonnees(N){
     ycum = yb;
   });
   // Un seul chiffre par ligne de coupe : les bandes voisines de même nombre de cases ont leurs verticales alignées,
-  // donc une seule ligne continue. Moitié gauche : chiffre à l'endroit en bas du groupe (position 1) ;
-  // moitié droite : chiffre tourné en haut du groupe (position 2).
+  // donc une seule ligne continue. Moitié gauche : chiffre à l'endroit dans la bande du bas du groupe (position 1) ;
+  // moitié droite : chiffre tourné en haut du groupe (position 2). Chaque chiffre est centré sur sa ligne, au milieu de la bande de son côté.
   var groupes = [];
   bandes.forEach(function(b){
     var g = groupes[groupes.length - 1];
-    if(g && g.k === b.k) g.yb = b.yb; else groupes.push({ k: b.k, ya: b.ya, yb: b.yb });
+    if(g && g.k === b.k){ g.yb = b.yb; g.hB = planR2(b.yb - b.ya); }
+    else groupes.push({ k: b.k, ya: b.ya, yb: b.yb, hA: planR2(b.yb - b.ya), hB: planR2(b.yb - b.ya) });
   });
   groupes.forEach(function(g){
     var wc = PLAN_L / g.k;
     for(var j = 1; j < g.k; j++){
       var pos = j * wc;
-      if(pos <= PLAN_L / 2 + 1e-9) vert.push({ x: j * PLAN_L / g.k, ya: g.ya, yb: g.yb, rot: false, txt: planLu(pos) });
-      else vert.push({ x: j * PLAN_L / g.k, ya: g.ya, yb: g.yb, rot: true, txt: planLu(PLAN_L - pos) });
+      if(pos <= PLAN_L / 2 + 1e-9) vert.push({ x: j * PLAN_L / g.k, ya: g.ya, yb: g.yb, yc: g.ya + g.hA / 2, rot: false, txt: planLu(pos) });
+      else vert.push({ x: j * PLAN_L / g.k, ya: g.ya, yb: g.yb, yc: g.yb - g.hB / 2, rot: true, txt: planLu(PLAN_L - pos) });
     }
   });
   return { ks: ks, bandes: bandes, horiz: horiz, vert: vert };
@@ -9609,7 +9610,7 @@ function planSvg(N){
     s += txt(h.cote2 ? L + 10 : -10, Y(h.y), h.txt, 6.5, h.cote2);
   });
   d.vert.forEach(function(v){
-    s += v.rot ? etiq(v.x, Y(v.yb) + 3.4, v.txt, 5, true) : etiq(v.x, Y(v.ya) - 3.4, v.txt, 5, false);
+    s += etiq(v.x, Y(v.yc), v.txt, 5, v.rot);
   });
   s += txt(L / 2, W + 6.5, 'POSITION 1 · fromager', 5.5, false);
   s += txt(L / 2, -6.5, 'POSITION 2', 5.5, true);
