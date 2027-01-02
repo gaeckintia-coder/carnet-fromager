@@ -9593,31 +9593,35 @@ function planDonnees(N){
 function planSvg(N){
   var d = planDonnees(N), L = PLAN_L, W = PLAN_W, s = '';
   var Y = function(y){ return W - y; };          // côté 1 en bas
-  var txt = function(x, y, t, size, rot, anchor){
-    return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="700" text-anchor="' + (anchor || 'middle') + '" dy=".35em" fill="#000"' +
+  var txt = function(x, y, t, size, rot, anchor, col){
+    return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="700" text-anchor="' + (anchor || 'middle') + '" dy=".35em" fill="' + (col || '#000') + '"' +
       (rot ? ' transform="rotate(180 ' + x + ' ' + y + ')"' : '') + '>' + t + '</text>';
   };
   var etiq = function(x, y, t, size, rot){
     var w = t.length * size * 0.62 + 1.6;
     return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#F7F1DE"/>' + txt(x, y, t, size, rot);
   };
+  // Cuve oblongue vue de dessus (dessin schématique, pas à l'échelle pour les bouts) : longs côtés épais = positions 1 et 2,
+  // bouts arrondis au-delà des grilles. Le bloc de caillé est entre les deux grilles.
+  var T = 5.5, EXT = 20;
+  s += '<rect x="' + (-EXT - T) + '" y="' + (-T) + '" width="' + (L + 2 * EXT + 2 * T) + '" height="' + (W + 2 * T) + '" rx="26" fill="#59636A" stroke="#1E2428" stroke-width="0.8"/>';
+  s += '<rect x="' + (-EXT) + '" y="0" width="' + (L + 2 * EXT) + '" height="' + W + '" rx="18" fill="#E9EEF0" stroke="#1E2428" stroke-width="0.6"/>';
   s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="#F7F1DE"/>';
   d.bandes.forEach(function(b, i){
     for(var j = 1; j < b.k; j++) s += '<line x1="' + (j * L / b.k) + '" y1="' + Y(b.ya) + '" x2="' + (j * L / b.k) + '" y2="' + Y(b.yb) + '" stroke="#000" stroke-width="0.5"/>';
     if(i > 0) s += '<line x1="0" y1="' + Y(b.ya) + '" x2="' + L + '" y2="' + Y(b.ya) + '" stroke="#000" stroke-width="0.5"/>';
   });
   s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="none" stroke="#000" stroke-width="1.1"/>';
-  [0, W].forEach(function(y){ s += '<line x1="-5" y1="' + y + '" x2="' + (L + 5) + '" y2="' + y + '" stroke="#000" stroke-width="0.9"/>'; });
-  [0, L].forEach(function(x){ [-0.8, 0.8].forEach(function(dx){ s += '<line x1="' + (x + dx) + '" y1="-2" x2="' + (x + dx) + '" y2="' + (W + 2) + '" stroke="#000" stroke-width="0.5"/>'; }); });
+  [0, L].forEach(function(x){ [-0.9, 0.9].forEach(function(dx){ s += '<line x1="' + (x + dx) + '" y1="0" x2="' + (x + dx) + '" y2="' + W + '" stroke="#1E2428" stroke-width="0.6"/>'; }); });
   d.horiz.forEach(function(h){
     s += txt(h.cote2 ? L + 10 : -10, Y(h.y), h.txt, 6.5, h.cote2);
   });
   d.vert.forEach(function(v){
     s += etiq(v.x, Y(v.yc), v.txt, 5, v.rot);
   });
-  s += txt(L / 2, W + 6.5, 'POSITION 1 · fromager', 5.5, false);
-  s += txt(L / 2, -6.5, 'POSITION 2', 5.5, true);
-  return '<svg viewBox="-22 -11 ' + (L + 44) + ' ' + (W + 22) + '" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">' + s + '</svg>';
+  s += txt(L / 2, W + T / 2, 'POSITION 1 · fromager', 4.2, false, null, '#fff');
+  s += txt(L / 2, -T / 2, 'POSITION 2', 4.2, true, null, '#fff');
+  return '<svg viewBox="-27 -7 ' + (L + 54) + ' ' + (W + 14) + '" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">' + s + '</svg>';
 }
 var planOv = null, planN = 16, planFlip = false;
 function planLayout(){
@@ -9646,6 +9650,7 @@ function planOuvre(N, note){
   planN = Math.max(PLAN_NMIN, Math.min(PLAN_NMAX, N || PLAN_NMIN));
   var bt = 'border:none; color:#fff; font-size:1.05rem; font-weight:700; border-radius:9px; height:34px;';
   var rond = 'position:absolute; z-index:3; box-shadow:0 1px 4px rgba(0,0,0,0.25);';
+  var bc = 'border:none; color:#fff; font-size:1.25rem; font-weight:700; border-radius:50%; width:38px; height:38px; padding:0;';
   planOv = document.createElement('div');
   planOv.id = 'planOverlay';
   planOv.style.cssText = 'position:fixed; inset:0; z-index:99999; background:#F6F2E8; overflow:hidden;';
@@ -9653,19 +9658,15 @@ function planOuvre(N, note){
   planOv.innerHTML =
     '<div style="background:#F6F2E8;">' +
       '<div class="plan-dessin" style="position:absolute; inset:0;"></div>' +
-      '<div style="' + rond + ' left:6px; top:4px; display:flex; flex-direction:column; gap:4px;">' +
-        '<div style="display:flex; align-items:center; gap:4px;">' +
-          '<button type="button" class="plan-retour" style="' + bt + ' background:#B25A34; padding:0 10px; font-size:0.9rem;">← Retour</button>' +
-          '<button type="button" class="plan-rouage" aria-expanded="false" style="' + bt + ' background:#3D5540; width:36px;">⚙</button>' +
-        '</div>' +
-        '<div style="display:flex; align-items:center; gap:4px;">' +
-          '<button type="button" class="plan-moins" style="' + bt + ' background:#3D5540; width:34px;">−</button>' +
-          '<div class="plan-n" style="min-width:32px; text-align:center; font-size:1.35rem; font-weight:800; line-height:1;"></div>' +
-          '<button type="button" class="plan-plus" style="' + bt + ' background:#3D5540; width:34px;">+</button>' +
-        '</div>' +
+      '<div style="' + rond + ' left:6px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; background:#223225; border-radius:28px;">' +
+        '<button type="button" class="plan-retour" aria-label="Retour" title="Retour" style="' + bc + ' background:#B25A34;">←</button>' +
+        '<button type="button" class="plan-plus" aria-label="Un fromage de plus" style="' + bc + ' background:#3D5540;">+</button>' +
+        '<div class="plan-n" style="min-width:38px; text-align:center; font-size:1.3rem; font-weight:800; line-height:1; color:#fff;"></div>' +
+        '<button type="button" class="plan-moins" aria-label="Un fromage de moins" style="' + bc + ' background:#3D5540;">−</button>' +
+        '<button type="button" class="plan-rouage" aria-expanded="false" aria-label="Réglages" style="' + bc + ' background:#3D5540; font-size:1rem;">⚙</button>' +
       '</div>' +
       '<div class="plan-note" style="position:absolute; z-index:3; right:8px; top:8px; max-width:32%; text-align:right; font-size:0.78rem; color:#832530; line-height:1.15;"></div>' +
-      '<div class="plan-panneau" style="display:none; position:absolute; z-index:4; left:6px; top:82px; width:190px; padding:10px; gap:8px; flex-direction:column; background:#F6F2E8; border:1px solid #E3DDCC; border-radius:12px; box-shadow:0 4px 14px rgba(0,0,0,0.3);">' +
+      '<div class="plan-panneau" style="display:none; position:absolute; z-index:4; left:62px; top:6px; width:190px; padding:10px; gap:8px; flex-direction:column; background:#F6F2E8; border:1px solid #E3DDCC; border-radius:12px; box-shadow:0 4px 14px rgba(0,0,0,0.3);">' +
         '<div style="display:flex; gap:6px;">' +
           '<div style="flex:1; min-width:0; font-size:0.66rem; color:#66716B; line-height:1.1;">Long. (cm)<input type="number" class="plan-dl" step="0.1" min="50" max="90" inputmode="decimal" style="width:100%; height:32px; font-size:1rem; padding:2px 4px; border:1px solid #E3DDCC; border-radius:6px; background:#fff; color:#22261E;"></div>' +
           '<div style="flex:1; min-width:0; font-size:0.66rem; color:#66716B; line-height:1.1;">Larg. (cm)<input type="number" class="plan-dw" step="0.1" min="50" max="90" inputmode="decimal" style="width:100%; height:32px; font-size:1rem; padding:2px 4px; border:1px solid #E3DDCC; border-radius:6px; background:#fff; color:#22261E;"></div>' +
