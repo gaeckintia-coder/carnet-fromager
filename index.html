@@ -9662,7 +9662,7 @@ function planOuvre(N, note){
   // Jack 02/01/2027 : tout l'écran au dessin ; Retour, ⚙ et le nombre restent en petit dans les coins, les réglages s'ouvrent avec ⚙.
   planOv.innerHTML =
     '<div style="background:#F6F2E8;">' +
-      '<div class="plan-dessin" style="position:absolute; inset:0;"></div>' +
+      '<div class="plan-dessin" style="position:absolute; top:0; bottom:0; right:0; left:74px;"></div>' +
       '<div style="' + rond + ' left:6px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 5px; background:#223225; border-radius:34px;">' +
         '<button type="button" class="plan-retour" aria-label="Retour" title="Retour" style="' + bc + ' background:#B25A34;">←</button>' +
         '<button type="button" class="plan-plus" aria-label="Un fromage de plus" style="' + bc + ' background:#3D5540;">+</button>' +
