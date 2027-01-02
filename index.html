@@ -9617,9 +9617,11 @@ function planSvg(N){
     return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="700" text-anchor="' + (anchor || 'middle') + '" dy=".35em" fill="' + (col || '#000') + '"' +
       (rot ? ' transform="rotate(180 ' + x + ' ' + y + ')"' : '') + '>' + t + '</text>';
   };
+  // Jack 02/01/2027 (essai) : bleu = tracé depuis la position 1 ; vert = tracé depuis la position 2.
+  var C1 = '#1B5FC7', C2 = '#1E9A3C';
   var etiq = function(x, y, t, size, rot){
     var w = t.length * size * 0.62 + 1.6;
-    return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#FFFFFF" fill-opacity="0.85"/>' + txt(x, y, t, size, rot);
+    return '<rect x="' + (x - w / 2) + '" y="' + (y - size * 0.62) + '" width="' + w + '" height="' + (size * 1.24) + '" fill="#FFFFFF" fill-opacity="0.85"/>' + txt(x, y, t, size, rot, null, rot ? C2 : C1);
   };
   // Cuve oblongue vue de dessus (dessin schématique, pas à l'échelle pour les bouts) : longs côtés épais = positions 1 et 2,
   // bouts arrondis au-delà des grilles. Le bloc de caillé est entre les deux grilles.
@@ -9633,13 +9635,13 @@ function planSvg(N){
   s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="url(#plGrain1)"/>';
   s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="url(#plGrain2)"/>';
   d.bandes.forEach(function(b, i){
-    for(var j = 1; j < b.k; j++) s += '<line x1="' + (j * L / b.k) + '" y1="' + Y(b.ya) + '" x2="' + (j * L / b.k) + '" y2="' + Y(b.yb) + '" stroke="#000" stroke-width="0.5"/>';
-    if(i > 0) s += '<line x1="0" y1="' + Y(b.ya) + '" x2="' + L + '" y2="' + Y(b.ya) + '" stroke="#000" stroke-width="0.5"/>';
+    for(var j = 1; j < b.k; j++) s += '<line x1="' + (j * L / b.k) + '" y1="' + Y(b.ya) + '" x2="' + (j * L / b.k) + '" y2="' + Y(b.yb) + '" stroke="' + (j * L / b.k <= L / 2 + 1e-9 ? C1 : C2) + '" stroke-width="0.6"/>';
+    if(i > 0) s += '<line x1="0" y1="' + Y(b.ya) + '" x2="' + L + '" y2="' + Y(b.ya) + '" stroke="' + (b.ya > W / 2 + 1e-9 ? C2 : C1) + '" stroke-width="0.6"/>';
   });
   s += '<rect x="0" y="0" width="' + L + '" height="' + W + '" fill="none" stroke="#000" stroke-width="1.1"/>';
   [0, L].forEach(function(x){ [-0.9, 0.9].forEach(function(dx){ s += '<line x1="' + (x + dx) + '" y1="0" x2="' + (x + dx) + '" y2="' + W + '" stroke="#1E2428" stroke-width="0.6"/>'; }); });
   d.horiz.forEach(function(h){
-    s += txt(h.cote2 ? L + 10 : -10, Y(h.y), h.txt, 6.5, h.cote2);
+    s += txt(h.cote2 ? L + 10 : -10, Y(h.y), h.txt, 6.5, h.cote2, null, h.cote2 ? C2 : C1);
   });
   d.vert.forEach(function(v){
     s += etiq(v.x, Y(v.yc), v.txt, 5, v.rot);
