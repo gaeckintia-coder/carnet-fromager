@@ -420,6 +420,9 @@
   }
   .page-tab.active:hover{background:var(--pepper);}
 
+  /* Jack 02/01/2027 : bouton « plan de découpe » de l'historique : juste une règle verticale, en haut à droite de la fiche (téléphone). */
+  .histo-plan{display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; padding:0; vertical-align:middle; background:transparent; color:var(--pasture); border:2px solid var(--pasture); border-radius:12px; box-shadow:none; cursor:pointer;}
+  .histo-plan:hover{background:var(--pasture); color:#fff;}
   @media print{
     body *{ visibility:hidden; }
     #stockPrintArea, #stockPrintArea *, #lotTracePrintArea, #lotTracePrintArea *, #monthlyPrintArea, #monthlyPrintArea *, #blPrintArea, #blPrintArea *, #lvPrintArea, #lvPrintArea *, #prodCalendarPrintArea, #prodCalendarPrintArea *, #rapportPrintArea, #rapportPrintArea *, #courbeProdPrintArea, #courbeProdPrintArea *{ visibility:visible; }
@@ -435,7 +438,9 @@
     table{box-shadow:none; border-radius:0;}
     tr{background:var(--white); border-radius:var(--radius-sm); box-shadow:var(--shadow-sm); padding:10px 4px; margin-bottom:10px;}
     td{border:none; padding:4px 12px;}
-    .histo-table tr{border:2px solid var(--pasture); margin-bottom:24px; padding:12px 4px;}
+    .histo-table tr{border:2px solid var(--pasture); margin-bottom:24px; padding:12px 4px; position:relative;}
+    .histo-table .histo-sep0{display:none;}
+    .histo-table .histo-plan{position:absolute; top:12px; right:12px; width:60px; height:60px; border-radius:14px;}
     td::before{content: attr(data-label) ": "; font-weight:700; color:var(--pasture); display:inline-block; min-width:120px;}
     td[data-label=""]::before{content:none;}
 
@@ -2981,7 +2986,7 @@ function render(){
         ${isPureBrebis ? `<td data-label="Traites" class="num">${e.nbTraites !== null && e.nbTraites !== undefined ? fmt(e.nbTraites, e.nbTraites % 1 ? 1 : 0) : '—'}${e.jours ? ` <span class="hint" style="margin-left:8px;">(${fmt(e.jours, e.jours % 1 ? 1 : 0)} j · ${e.traitesJour}/j)</span>` : ''}</td>` : ''}
         ${showIngredientsCol ? `<td data-label="Ingrédients">${ingredientsCell2}</td>` : ''}
         <td data-label="Commentaire">${e.commentaire ? `<strong style="color:var(--pepper);">${e.commentaire.replace(/</g,'&lt;')}</strong>` : '—'}</td>
-        <td data-label=""><button class="ghost" onclick="planDepuisHistorique('${e.id}')">📐 Découpe</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="startEdit('${e.id}')">Modifier</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="deleteEntry('${e.id}')">Supprimer</button></td>
+        <td data-label=""><button class="histo-plan" type="button" aria-label="Plan de découpe du caillé" title="Plan de découpe du caillé" onclick="planDepuisHistorique('${e.id}')"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" style="display:block;"><rect x="7" y="1.5" width="10" height="21" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 5h4M7 8.5h3M7 12h4M7 15.5h3M7 19h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="histo-sep0" style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="startEdit('${e.id}')">Modifier</button><span style="color:var(--line); margin:0 2px;">·</span><button class="ghost" onclick="deleteEntry('${e.id}')">Supprimer</button></td>
       </tr>
     `;
   }).join('');
